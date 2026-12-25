@@ -268,6 +268,7 @@ CREATE TABLE IF NOT EXISTS lab_sessions (
     takes_count INTEGER NOT NULL DEFAULT 2,
     chunk_count INTEGER NOT NULL DEFAULT 1,
     preferred_take INTEGER,
+    owner_id TEXT NOT NULL DEFAULT 'admin',
     status TEXT NOT NULL DEFAULT 'completed',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -343,3 +344,6 @@ def init_db(db_path: str | None = None) -> None:
             conn.execute("ALTER TABLE broadcasts ADD COLUMN title TEXT")
         if "translated_script" not in b_cols:
             conn.execute("ALTER TABLE broadcasts ADD COLUMN translated_script TEXT")
+        l_cols = {r[1] for r in conn.execute("PRAGMA table_info(lab_sessions)").fetchall()}
+        if "owner_id" not in l_cols:
+            conn.execute("ALTER TABLE lab_sessions ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'admin'")

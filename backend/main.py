@@ -1,11 +1,13 @@
+import uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import get_settings
 from backend.database import db_session, init_db
 from backend.models.seed import seed_database
 from backend.routes.audio import router as audio_router
+from backend.routes.auth import router as auth_router
 from backend.routes.broadcasts import router as broadcasts_router
 from backend.routes.catalog import router as catalog_router
 from backend.routes.documents import router as documents_router
@@ -44,6 +46,14 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.middleware("http")
+    async def add_correlation_id(request: Request, call_next):
+        corr_id = request.headers.get("X-Correlation-ID") or uuid.uuid4().hex
+        request.state.correlation_id = corr_id
+        response = await call_next(request)
+        response.headers["X-Correlation-ID"] = corr_id
+        return response
+
     @app.exception_handler(SarvamServiceError)
     async def handle_sarvam_error(request, exc: SarvamServiceError):
         return sarvam_error_response(exc)
@@ -64,6 +74,7 @@ def create_app() -> FastAPI:
             },
         }
 
+    app.include_router(auth_router)
     app.include_router(tts_router)
     app.include_router(catalog_router)
     app.include_router(documents_router)

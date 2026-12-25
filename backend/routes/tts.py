@@ -1,7 +1,9 @@
 from pathlib import Path
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
+from backend.core.auth import AuthUser, get_current_user
+from backend.core.rate_limiter import enforce_ai_rate_limit
 from backend.core.tts_chunker import EMOTION_TAGS, SOUND_TAGS, MAX_BULBUL_PRO_CHARS, chunk_text_for_bulbul
 from backend.schemas.tts import MultiTakeRequest, MultiTakeResponse, TTSRequest, TTSResponse
 from backend.services.bulbul import (
@@ -43,8 +45,8 @@ def preview_chunks(req: TTSRequest):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.post("/api/tts", response_model=TTSResponse)
-def create_tts(req: TTSRequest):
+@router.post("/api/tts", response_model=TTSResponse, dependencies=[Depends(enforce_ai_rate_limit)])
+def create_tts(req: TTSRequest, user: AuthUser = Depends(get_current_user)):
     try:
         return synthesize_bulbul_v4_pro(
             text=req.text,
@@ -61,8 +63,8 @@ def create_tts(req: TTSRequest):
         raise_http_from_sarvam(exc)
 
 
-@router.post("/api/tts/multi-take", response_model=MultiTakeResponse)
-def create_multi_take(req: MultiTakeRequest):
+@router.post("/api/tts/multi-take", response_model=MultiTakeResponse, dependencies=[Depends(enforce_ai_rate_limit)])
+def create_multi_take(req: MultiTakeRequest, user: AuthUser = Depends(get_current_user)):
     try:
         return generate_multi_take(
             text=req.text,
@@ -79,7 +81,7 @@ def create_multi_take(req: MultiTakeRequest):
 
 
 @router.get("/api/audio/files/{filename}")
-def serve_generated_audio(filename: str):
+def serve_generated_audio(filename: str, user: AuthUser = Depends(get_current_user)):
     safe_name = Path(filename).name
     file_path = GENERATED_AUDIO_DIR / safe_name
     if not file_path.exists():

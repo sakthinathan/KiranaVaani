@@ -1,11 +1,57 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const TOKEN_STORAGE_KEY = 'kv_demo_token';
+
+export function getAuthToken() {
+  return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+}
+
+export function setAuthToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+export function resolveApiUrl(path) {
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  const full = `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
+  const token = getAuthToken();
+  if (!token) return full;
+  const sep = full.includes('?') ? '&' : '?';
+  return `${full}${sep}token=${encodeURIComponent(token)}`;
+}
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 95000,
 });
+
+api.interceptors.request.use((config) => {
+  const token = getAuthToken();
+  if (token) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export async function ensureDemoAuth(accountId = 'admin') {
+  if (getAuthToken()) return getAuthToken();
+  try {
+    const { data } = await api.post('/api/auth/demo-login', { account_id: accountId });
+    if (data?.access_token) {
+      setAuthToken(data.access_token);
+      return data.access_token;
+    }
+  } catch {
+    // Non-fatal if auth is not enforced in local dev
+  }
+  return '';
+}
 
 export async function fetchHealth() {
   const { data } = await api.get('/health');

@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -11,6 +12,7 @@ from backend.core.tts_chunker import (
     validate_bulbul_tags,
 )
 from backend.core.voice_validator import validate_pro_voice_language
+from backend.database import db_session
 from backend.services.bulbul import BULBUL_PRO_MODEL, GENERATED_AUDIO_DIR, synthesize_bulbul_v4_pro
 from backend.utils.error_handler import SarvamServiceError
 
@@ -49,11 +51,28 @@ def _parse_session(row: sqlite3.Row) -> Dict[str, Any]:
     return d
 
 
-def get_lab_session_detail(conn: sqlite3.Connection, session_id: int) -> Dict[str, Any]:
+def _check_ownership(session: Dict[str, Any], owner_id: Optional[str], is_admin: bool = False) -> None:
+    if is_admin or owner_id is None:
+        return
+    if session.get("owner_id") != owner_id:
+        raise SarvamServiceError(
+            message="Access denied: lab session belongs to another user.",
+            status_code=403,
+            service="lab",
+        )
+
+
+def get_lab_session_detail(
+    conn: sqlite3.Connection,
+    session_id: int,
+    owner_id: Optional[str] = None,
+    is_admin: bool = False,
+) -> Dict[str, Any]:
     row = conn.execute("SELECT * FROM lab_sessions WHERE id = ?", (session_id,)).fetchone()
     if not row:
         raise SarvamServiceError(message=f"Lab session {session_id} not found.", status_code=404, service="lab")
     session = _parse_session(row)
+    _check_ownership(session, owner_id, is_admin)
     takes = conn.execute("SELECT * FROM lab_takes WHERE session_id = ? ORDER BY take_number", (session_id,)).fetchall()
     feedback = conn.execute("SELECT * FROM lab_feedback WHERE session_id = ? ORDER BY id DESC", (session_id,)).fetchall()
     session["takes"] = [_parse_take(t) for t in takes]
@@ -62,7 +81,7 @@ def get_lab_session_detail(conn: sqlite3.Connection, session_id: int) -> Dict[st
 
 
 def create_lab_session(
-    conn: sqlite3.Connection,
+    conn: Optional[sqlite3.Connection],
     test_name: str,
     test_category: str,
     language_code: str,
@@ -73,6 +92,7 @@ def create_lab_session(
     output_format: str = "wav",
     temperature: Optional[float] = None,
     pace: Optional[float] = None,
+    owner_id: str = "admin",
 ) -> Dict[str, Any]:
     validate_pro_voice_language(speaker, language_code)
     tag_check = validate_bulbul_tags(script_text)
@@ -82,33 +102,37 @@ def create_lab_session(
     chunks_preview = chunk_text_for_bulbul(script_text, MAX_BULBUL_PRO_CHARS, repeat_emotion_tags=True)
     session_code = f"LAB-{uuid.uuid4().hex[:8].upper()}"
 
-    cur = conn.cursor()
-    cur.execute(
-        """
-        INSERT INTO lab_sessions (
-            session_code, test_name, test_category, model, language_code,
-            speaker, script_text, emotion_tags, sound_tags, dict_id,
-            takes_count, chunk_count, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            session_code,
-            test_name,
-            test_category,
-            BULBUL_PRO_MODEL,
-            language_code,
-            speaker,
-            script_text,
-            json.dumps(tag_check.emotion_tags_found),
-            json.dumps(tag_check.sound_tags_found),
-            dict_id,
-            takes_count,
-            len(chunks_preview),
-            "running",
-        ),
-    )
-    session_id = cur.lastrowid
+    # Short transaction 1: insert session metadata and release write lock before external API calls
+    with db_session() as short_conn:
+        cur = short_conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO lab_sessions (
+                session_code, test_name, test_category, model, language_code,
+                speaker, script_text, emotion_tags, sound_tags, dict_id,
+                takes_count, chunk_count, owner_id, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                session_code,
+                test_name,
+                test_category,
+                BULBUL_PRO_MODEL,
+                language_code,
+                speaker,
+                script_text,
+                json.dumps(tag_check.emotion_tags_found),
+                json.dumps(tag_check.sound_tags_found),
+                dict_id,
+                takes_count,
+                len(chunks_preview),
+                owner_id,
+                "running",
+            ),
+        )
+        session_id = cur.lastrowid
 
+    # Execute external TTS calls outside SQLite write transaction; persist each take independently
     any_success = False
     for t_num in range(1, takes_count + 1):
         try:
@@ -124,39 +148,53 @@ def create_lab_session(
                 take_number=t_num,
             )
             any_success = True
-            cur.execute(
-                """
-                INSERT INTO lab_takes (
-                    session_id, take_number, request_ids, audio_urls, warnings,
-                    http_status, total_latency_ms, chunk_latencies, chunk_count, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    session_id,
-                    t_num,
-                    json.dumps(tts_res["request_ids"]),
-                    json.dumps([c["audio_url"] for c in tts_res["chunks"]]),
-                    json.dumps(tts_res["warnings"]),
-                    200,
-                    tts_res["total_latency_ms"],
-                    json.dumps([c["latency_ms"] for c in tts_res["chunks"]]),
-                    tts_res["chunk_count"],
-                    "completed",
-                ),
-            )
+            with db_session() as short_conn:
+                short_conn.execute(
+                    """
+                    INSERT INTO lab_takes (
+                        session_id, take_number, request_ids, audio_urls, warnings,
+                        http_status, total_latency_ms, chunk_latencies, chunk_count, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        session_id,
+                        t_num,
+                        json.dumps(tts_res["request_ids"]),
+                        json.dumps([c["audio_url"] for c in tts_res["chunks"]]),
+                        json.dumps(tts_res["warnings"]),
+                        200,
+                        tts_res["total_latency_ms"],
+                        json.dumps([c["latency_ms"] for c in tts_res["chunks"]]),
+                        tts_res["chunk_count"],
+                        "completed",
+                    ),
+                )
         except SarvamServiceError as exc:
-            cur.execute(
-                """
-                INSERT INTO lab_takes (
-                    session_id, take_number, http_status, error_message, status
-                ) VALUES (?, ?, ?, ?, ?)
-                """,
-                (session_id, t_num, exc.status_code, exc.message, "failed"),
-            )
+            with db_session() as short_conn:
+                short_conn.execute(
+                    """
+                    INSERT INTO lab_takes (
+                        session_id, take_number, http_status, error_message, status
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (session_id, t_num, exc.status_code, exc.message, "failed"),
+                )
+        except Exception as exc:
+            # Persist unexpected generation failures without losing successful takes
+            with db_session() as short_conn:
+                short_conn.execute(
+                    """
+                    INSERT INTO lab_takes (
+                        session_id, take_number, http_status, error_message, status
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (session_id, t_num, 500, f"Unexpected generation error: {exc}", "failed"),
+                )
 
     final_status = "completed" if any_success else "failed"
-    conn.execute("UPDATE lab_sessions SET status = ? WHERE id = ?", (final_status, session_id))
-    return get_lab_session_detail(conn, session_id)
+    with db_session() as short_conn:
+        short_conn.execute("UPDATE lab_sessions SET status = ? WHERE id = ?", (final_status, session_id))
+        return get_lab_session_detail(short_conn, session_id)
 
 
 def rate_lab_take(
@@ -321,6 +359,11 @@ def export_session_markdown(conn: sqlite3.Connection, session_id: int) -> str:
     return "\n".join(lines)
 
 
+def _strip_tags_for_compare(text: str) -> str:
+    no_tags = re.sub(r"</?[a-zA-Z0-9_-]+>|\[[A-Za-z0-9_-]+\]", " ", text)
+    return re.sub(r"\s+", " ", no_tags).strip()
+
+
 def run_chunking_stress_suite(custom_text: Optional[str] = None) -> Dict[str, Any]:
     cases = [
         ("below_500", "<happy>नमस्ते! दो केस Surf Excel भेजें।</happy>"),
@@ -337,12 +380,24 @@ def run_chunking_stress_suite(custom_text: Optional[str] = None) -> Dict[str, An
     for name, text in cases:
         chunks = chunk_text_for_bulbul(text, MAX_BULBUL_PRO_CHARS, repeat_emotion_tags=True)
         max_chunk_len = max(len(c) for c in chunks)
+        joined_plain = _strip_tags_for_compare(" ".join(chunks))
+        orig_plain = _strip_tags_for_compare(text)
+        no_text_loss = joined_plain == orig_plain
+        no_split_tags = all(validate_bulbul_tags(c).valid for c in chunks)
         results.append({
             "case": name,
             "input_chars": len(text),
             "chunk_count": len(chunks),
             "max_chunk_chars": max_chunk_len,
             "within_500_limit": max_chunk_len <= 500,
+            "no_text_loss_or_dup": no_text_loss,
+            "no_split_tags": no_split_tags,
             "chunks": chunks,
         })
-    return {"suite_passed": all(r["within_500_limit"] for r in results), "results": results}
+    return {
+        "suite_passed": all(
+            r["within_500_limit"] and r["no_text_loss_or_dup"] and r["no_split_tags"]
+            for r in results
+        ),
+        "results": results,
+    }

@@ -1,25 +1,81 @@
 # KiranaVaani Pro
 
-Multilingual AI-powered voice commerce platform connecting Indian kirana shopkeepers with FMCG distributors, powered by six Sarvam AI products with **Bulbul v4 Pro** as the hero integration.
+Multilingual AI-powered voice commerce platform connecting Indian kirana shopkeepers with FMCG distributors, powered by **six live-verified Sarvam AI products** with **Bulbul v4 Pro** as the hero integration.
 
-## Implemented Capabilities (Days 1–2)
+---
 
-- **Bulbul v4 Pro (`bulbul:v4-pro`)**: Sentence-aware <=500-char chunking, 12 documented emotion/sound tags, WAV/MP3 output, `dict_id`, multi-take generation, `request_id`/warnings/latency logging.
-- **Document AI (`doc_ai.extract`)**: Handwritten chit & supplier bill image upload, validation, extraction, and review flagging.
-- **Saaras (`saaras:v3`)**: Tamil/Hindi/English code-mixed voice transcription with FMCG brand `keyterms`.
-- **Sarvam 105B (`sarvam-105b`) + Deterministic Order Engine**: Alias matching (Tamil/Hindi/English) against the 30-SKU SQLite catalog, deterministic case/box/packet conversions, `Decimal` GST & total calculations, inventory checks, and idempotent order persistence.
-- **Kirana Order Desk**: 5-step workflow (Input → Extraction → SKU Matching → Editable Review Table → Confirmation + Bulbul Audio).
+## Architecture Overview
+
+```text
+Kirana Shopkeeper (Handwritten Chit / Regional Voice / Text)
+   │
+   ├──► Document AI (doc_ai.extract)       ──► Structured line items (Tamil / Hindi / English)
+   ├──► Saaras (saaras:v4, codemix)        ──► Code-mixed transcript + FMCG brand keyterms
+   └──► Sarvam 105B (sarvam-105b)          ──► Alias & regional product interpretation
+          │
+          ▼
+Deterministic Order Engine (Python + SQLite)
+   ├── SKU Matching (30 FMCG SKUs, Tamil/Hindi/English aliases)
+   ├── Unit Conversion (case / box / packet / piece via DB pack config)
+   ├── Decimal GST & Pricing (0% / 5% / 12% / 18% from catalog)
+   └── Inventory & Manual Review Guards
+          │
+          ▼
+Distributor Intelligence Layer
+   ├──► Sarvam Prism (sarvam-prism)        ──► Calibrated credit risk & urgency + deterministic rules
+   ├──► Mayura (mayura:v1)                 ──► Tamil ↔ Hindi ↔ English tickets (SKU/ID preserved)
+   └──► Bulbul v4 Pro (bulbul:v4-pro)      ──► Expressive audio confirmations, broadcasts & replies
+```
+
+---
+
+## Technology Stack
+
+- **Backend**: Python 3.13, FastAPI, `sarvamai==0.1.54a1`, SQLite, Pydantic, `python-dotenv`
+- **Frontend**: React 18, Vite, Tailwind CSS, React Router, Axios, Lucide Icons
+- **CI/CD & Deployment**: GitHub Actions (`.github/workflows/ci.yml`), Render (`render.yaml`), Vercel (`frontend/vercel.json`)
+
+---
+
+## Implemented Capabilities (Days 1–5)
+
+- **Bulbul v4 Pro (`bulbul:v4-pro` — Live Verified)**:
+  - `timeout=90`, strict Pro-only execution (never falls back to Flash), 7 live-verified Pro voices, sentence-aware `<= 500`-char chunking, 12 documented emotion/sound tags, emotion tag continuity across chunks, WAV/MP3, `dict_id`, multi-take generation, `request_id`/warnings/latency logging.
+- **Document AI (`doc_ai.extract` — Live Verified)**:
+  - Handwritten chit & supplier bill image/PDF upload, validation, async job polling, and review flagging.
+- **Saaras (`saaras:v4` — Live Verified)**:
+  - Tamil/Hindi/English code-mixed voice transcription with FMCG brand `keyterms` boosting.
+- **Sarvam 105B (`sarvam-105b` — Live Verified)**:
+  - Regional/code-mixed order parsing against the 30-SKU catalog (no LLM price/GST math).
+- **Sarvam Prism (`sarvam-prism` — Live Verified)**:
+  - Calibrated credit-risk and order-urgency probabilities + deterministic business-rule routing with human review.
+- **Mayura (`mayura:v1` — Live Verified)**:
+  - Tamil ↔ Hindi ↔ English translation with deterministic token protection for SKU codes and order/ticket IDs.
+- **Bulbul Beta Tester Lab & 11-Product Registry**:
+  - Persistent test sessions, A/B take comparison, actual playback `listened` tracking, 1–5 human ratings, structured feedback, one-click Markdown report export, and Sarvam ecosystem registry (`SARVAM_PRODUCT_ROADMAP.md`).
+- **Production Security**:
+  - HMAC-SHA256 Bearer authentication (`/api/auth/demo-login`), role-based & session ownership enforcement, protected audio/document downloads (`?token=`), sliding-window AI rate limiting, and `X-Correlation-ID` request tracing.
+
+---
 
 ## API Endpoints
 
-- `GET /health`
-- `GET /api/catalog/products`, `GET /api/catalog/stores`, `GET /api/catalog/distributors`, `GET /api/catalog/samples`
-- `POST /api/documents/extract`, `GET /api/documents/files/{filename}`
-- `POST /api/audio/transcribe`
-- `POST /api/orders/resolve`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`, `PUT /api/orders/{id}`
-- `POST /api/tts`, `POST /api/tts/multi-take`, `POST /api/tts/preview-chunks`, `GET /api/tts/voices`
+| Category | Endpoints |
+|---|---|
+| **Auth & Health** | `GET /health`, `POST /api/auth/demo-login`, `GET /api/auth/me` |
+| **Catalog** | `GET /api/catalog/products`, `GET /api/catalog/stores`, `GET /api/catalog/distributors`, `GET /api/catalog/samples` |
+| **Document AI** | `POST /api/documents/extract`, `GET /api/documents/files/{filename}` |
+| **Saaras** | `POST /api/audio/transcribe` |
+| **Orders** | `POST /api/orders/resolve`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`, `PUT /api/orders/{id}` |
+| **Sarvam Prism** | `POST /api/prism/assess`, `GET /api/prism/assessments/{order_id}` |
+| **Mayura** | `POST /api/translate`, `GET /api/translations/{order_id}` |
+| **Warehouse** | `POST /api/warehouse/tickets`, `GET /api/warehouse/tickets`, `GET /api/warehouse/tickets/{ticket_id}`, `PUT /api/warehouse/tickets/{ticket_id}/status`, `POST /api/warehouse/tickets/{ticket_id}/response` |
+| **Bulbul & Broadcasts** | `GET /api/tts/voices`, `POST /api/tts/preview-chunks`, `POST /api/tts`, `POST /api/tts/multi-take`, `GET /api/audio/files/{filename}`, `POST /api/broadcasts`, `GET /api/broadcasts`, `GET /api/broadcasts/{id}` |
+| **Beta Lab & Registry** | `POST /api/lab/sessions`, `GET /api/lab/sessions`, `GET /api/lab/sessions/{session_id}`, `POST /api/lab/sessions/{session_id}/rate`, `POST /api/lab/sessions/{session_id}/comments`, `GET /api/lab/sessions/{session_id}/export`, `DELETE /api/lab/sessions/{session_id}`, `POST /api/lab/pronunciation-tests`, `POST /api/lab/chunking-tests`, `GET /api/integrations` |
 
-## Quick Start
+---
+
+## Local Setup & Testing
 
 ```bash
 cp .env.example .env
@@ -29,8 +85,18 @@ cp .env.example .env
 backend/.venv/bin/uvicorn backend.main:app --reload --port 8000
 
 # Frontend
-cd frontend && npm run dev
+cd frontend && npm install && npm run dev
 
-# Tests
+# Tests (no live key required for CI)
 backend/.venv/bin/python -m pytest -v
+
+# Frontend production build
+cd frontend && npm run build
 ```
+
+---
+
+## Deployment (Vercel + Render)
+
+- **Backend (Render)**: Uses `render.yaml`. Set `SARVAM_API_KEY`, `CORS_ORIGINS` (your Vercel URL), and `AUTH_ENFORCED=true`.
+- **Frontend (Vercel)**: Root directory `frontend/`, uses `frontend/vercel.json`, set `VITE_API_BASE_URL` to your Render backend URL.

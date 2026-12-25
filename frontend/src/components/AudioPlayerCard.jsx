@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Download, Pause, Play, Volume2, AlertTriangle, Clock, Hash } from 'lucide-react';
+import { resolveApiUrl } from '../services/api';
 
 export default function AudioPlayerCard({
   title = 'Bulbul v4 Pro Audio',
@@ -9,9 +10,11 @@ export default function AudioPlayerCard({
   warnings,
   latencyMs,
   chunkIndex,
+  onFirstPlay,
 }) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
+  const [hasPlayed, setHasPlayed] = useState(false);
 
   const togglePlay = () => {
     if (!audioRef.current) return;
@@ -26,6 +29,7 @@ export default function AudioPlayerCard({
 
   if (!audioUrl) return null;
 
+  const resolvedUrl = resolveApiUrl(audioUrl);
   const warningList = Array.isArray(warnings) ? warnings : warnings ? [warnings] : [];
 
   return (
@@ -67,7 +71,7 @@ export default function AudioPlayerCard({
         </div>
 
         <a
-          href={audioUrl}
+          href={resolvedUrl}
           download
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
         >
@@ -78,10 +82,16 @@ export default function AudioPlayerCard({
 
       <audio
         ref={audioRef}
-        src={audioUrl}
+        src={resolvedUrl}
         onEnded={() => setPlaying(false)}
         onPause={() => setPlaying(false)}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          setPlaying(true);
+          if (!hasPlayed) {
+            setHasPlayed(true);
+            onFirstPlay?.();
+          }
+        }}
         controls
         className="mt-3 w-full h-9"
       />

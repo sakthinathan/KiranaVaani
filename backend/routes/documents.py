@@ -1,7 +1,9 @@
 from pathlib import Path
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from backend.core.auth import AuthUser, get_current_user
+from backend.core.rate_limiter import enforce_ai_rate_limit
 from backend.schemas.documents import DocumentExtractResponse
 from backend.services.document_ai import UPLOADED_DOCS_DIR, extract_document_order
 from backend.utils.error_handler import SarvamServiceError, raise_http_from_sarvam
@@ -9,11 +11,12 @@ from backend.utils.error_handler import SarvamServiceError, raise_http_from_sarv
 router = APIRouter(prefix="/api/documents", tags=["Document AI"])
 
 
-@router.post("/extract", response_model=DocumentExtractResponse)
+@router.post("/extract", response_model=DocumentExtractResponse, dependencies=[Depends(enforce_ai_rate_limit)])
 async def extract_document(
     file: UploadFile = File(...),
     source_language: str = Form(default="hi-IN"),
     source_type: str = Form(default="handwritten"),
+    user: AuthUser = Depends(get_current_user),
 ):
     content = await file.read()
     try:
@@ -29,7 +32,7 @@ async def extract_document(
 
 
 @router.get("/files/{filename}")
-def get_uploaded_document(filename: str):
+def get_uploaded_document(filename: str, user: AuthUser = Depends(get_current_user)):
     safe_name = Path(filename).name
     path = UPLOADED_DOCS_DIR / safe_name
     if not path.exists():

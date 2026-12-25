@@ -21,6 +21,7 @@ import {
   fetchPronunciationCases,
   previewTTSChunks,
   rateLabTake,
+  resolveApiUrl,
   runChunkingStressTests,
 } from '../services/api';
 import AudioPlayerCard from '../components/AudioPlayerCard';
@@ -140,7 +141,7 @@ export default function BulbulLabPage() {
     try {
       const payload = {
         take_number: takeNumber,
-        listened: true,
+        listened: false,
         mark_preferred: markPreferred,
       };
       if (field) payload[field] = Number(value);
@@ -149,6 +150,20 @@ export default function BulbulLabPage() {
       loadHistory();
     } catch (err) {
       setError(err?.response?.data?.detail?.message || err.message);
+    }
+  };
+
+  const handleMarkListened = async (takeNumber) => {
+    if (!activeSession) return;
+    try {
+      const updated = await rateLabTake(activeSession.id, {
+        take_number: takeNumber,
+        listened: true,
+        mark_preferred: false,
+      });
+      setActiveSession(updated);
+    } catch {
+      // Non-fatal
     }
   };
 
@@ -220,7 +235,7 @@ export default function BulbulLabPage() {
         </div>
         {activeSession && (
           <a
-            href={`/api/lab/sessions/${activeSession.id}/export`}
+            href={resolveApiUrl(`/api/lab/sessions/${activeSession.id}/export`)}
             download
             className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
           >
@@ -467,7 +482,7 @@ export default function BulbulLabPage() {
               </div>
             </div>
             <a
-              href={`/api/lab/sessions/${activeSession.id}/export`}
+              href={resolveApiUrl(`/api/lab/sessions/${activeSession.id}/export`)}
               download
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
@@ -479,7 +494,12 @@ export default function BulbulLabPage() {
             {activeSession.takes?.map((t) => (
               <div key={t.take_number} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-sm text-slate-900">Take #{t.take_number}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm text-slate-900">Take #{t.take_number}</span>
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${t.listened ? 'bg-teal-100 text-teal-800' : 'bg-slate-200 text-slate-600'}`}>
+                      {t.listened ? 'Listened' : 'Not Listened'}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => handleRateTake(t.take_number, null, null, true)}
@@ -504,6 +524,7 @@ export default function BulbulLabPage() {
                     warnings={t.warnings}
                     latencyMs={t.chunk_latencies?.[idx] ?? t.total_latency_ms}
                     chunkIndex={idx}
+                    onFirstPlay={() => handleMarkListened(t.take_number)}
                   />
                 ))}
 
