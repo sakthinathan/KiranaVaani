@@ -35,12 +35,12 @@ flowchart LR
 
 | Product | Status | SDK / API Contract |
 |---|---|---|
-| **Bulbul v4 Pro** | `LIVE_VERIFIED` | `client.text_to_speech.convert(model='bulbul:v4-pro')` — 7 verified Pro voices, 500-char chunker, 12 tags |
+| **Bulbul v4 Pro** | `LIVE_VERIFIED` | `client.text_to_speech.convert(model='bulbul:v4-pro')` — 13 verified Pro voices across 9 languages, 500-char chunker, 12 tags |
 | **Sarvam Prism** | `LIVE_VERIFIED` | `client.decisions.create(model='sarvam-prism')` — calibrated credit & urgency probabilities |
-| **Mayura** | `LIVE_VERIFIED` | `client.text.translate(model='mayura:v1')` — 6 language pairs with SKU/order token protection |
-| **Document AI** | `IMPLEMENTED_NOT_LIVE_VERIFIED` | `client.doc_ai.extract` / `get_status` / `get_results` |
-| **Saaras** | `IMPLEMENTED_NOT_LIVE_VERIFIED` | `client.speech_to_text.transcribe(model='saaras:v3', mode='codemix')` |
-| **Sarvam 105B** | `IMPLEMENTED_NOT_LIVE_VERIFIED` | `client.chat.completions(model='sarvam-105b')` |
+| **Mayura** | `LIVE_VERIFIED` | `client.text.translate(model='mayura:v1')` — 11 languages with SKU/order token protection |
+| **Document AI** | `LIVE_VERIFIED` | `client.doc_ai.extract` / `get_status` / `get_results` |
+| **Saaras** | `LIVE_VERIFIED` | `client.speech_to_text.transcribe(model='saaras:v4', mode='codemix')` — 9 languages verified |
+| **Sarvam 105B** | `LIVE_VERIFIED` | `client.chat.completions(model='sarvam-105b')` |
 
 ---
 

@@ -184,6 +184,9 @@ def test_migrations_and_language_matrix(secure_app):
         assert len(items) == 11
         hi = next(x for x in items if x["code"] == "hi-IN")
         bn = next(x for x in items if x["code"] == "bn-IN")
+        ml = next(x for x in items if x["code"] == "ml-IN")
         assert hi["bulbul_v4_pro"] is True
         assert bn["mayura_translate"] is True
-        assert bn["bulbul_v4_pro"] is False
+        assert bn["bulbul_v4_pro"] is True
+        assert ml["mayura_translate"] is True
+        assert ml["bulbul_v4_pro"] is False

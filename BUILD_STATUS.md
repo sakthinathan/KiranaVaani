@@ -11,15 +11,16 @@ Last updated: 2026-12-25
 - **Day 5 — Production Hardening, Live Verification, CI/CD & E2E**: Completed
 - **Day 6 — Secure Multi-Tenant Commerce, Persistent Storage & Language Matrix**: Completed
 - **Day 7 — Ship Readiness, Admin Secret Hardening, 10-Language Demo & Submission Kit**: Completed
-- **Day 8 — Live Deployment Hardening (No Default Prod Passwords, Evaluator Account, Prod Login Gate)**: Completed (awaiting manual Render + Vercel account deployment)
+- **Day 8 — Live Deployment Hardening (No Default Prod Passwords, Evaluator Account, Prod Login Gate)**: Completed
+- **Score Improvement Sprint — 9-Language E2E Verification, Catalog Stock UX & Submission Kit**: Completed (awaiting manual Render + Vercel deployment, feedback submission & demo video)
 
 ## Sarvam AI 11-Product Status (`sarvamai==0.1.54a1`)
 
 | Product | Status | SDK Verified | Live API Verified | Live Evidence / Notes |
 |---|---|---|---|---|
-| **Bulbul v4 Pro** (`bulbul:v4-pro`) | `LIVE_VERIFIED` | Yes | **Yes** | `20261225_e626e52d-a380-4c1c-95e3-f6de279ab320`; 7 Pro voices verified (`hi-IN`, `ta-IN`, `en-IN`) |
+| **Bulbul v4 Pro** (`bulbul:v4-pro`) | `LIVE_VERIFIED` | Yes | **Yes** | 13 Pro voices live-verified across 9 languages (`hi-IN`, `ta-IN`, `en-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `mr-IN`, `pa-IN`, `te-IN`) |
 | **Document AI** (`doc_ai.extract`) | `LIVE_VERIFIED` | Yes | **Yes** | Job `01a2ad1b-aecc-7c9f-a49c-b8d759a05f6c` |
-| **Saaras** (`saaras:v4`) | `LIVE_VERIFIED` | Yes | **Yes** | `20261225_ddb2b4c9-6fe5-4ffd-8442-81b7b33302a9` (`codemix` + `keyterms`) |
+| **Saaras** (`saaras:v4`) | `LIVE_VERIFIED` | Yes | **Yes** | Live-verified across 9 languages (`codemix` + `keyterms`) |
 | **Sarvam 105B** (`sarvam-105b`) | `LIVE_VERIFIED` | Yes | **Yes** | `20261225_f28819eb-7b21-4c60-abb5-af794e8833d2` |
 | **Sarvam Prism** (`sarvam-prism`) | `LIVE_VERIFIED` | Yes | **Yes** | Calibrated `choice` + `noul` probabilities |
 | **Mayura** (`mayura:v1`) | `LIVE_VERIFIED` | Yes | **Yes** | Verified across all 11 target languages (`hi-IN`, `ta-IN`, `en-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `te-IN`) |

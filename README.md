@@ -40,7 +40,7 @@ Distributor Intelligence Layer
 ## Implemented Capabilities (Days 1–5)
 
 - **Bulbul v4 Pro (`bulbul:v4-pro` — Live Verified)**:
-  - `timeout=90`, strict Pro-only execution (never falls back to Flash), 7 live-verified Pro voices, sentence-aware `<= 500`-char chunking, 12 documented emotion/sound tags, emotion tag continuity across chunks, WAV/MP3, `dict_id`, multi-take generation, `request_id`/warnings/latency logging.
+  - `timeout=90`, strict Pro-only execution (never falls back to Flash), 13 live-verified Pro voices across 9 languages, sentence-aware `<= 500`-char chunking, 12 documented emotion/sound tags, emotion tag continuity across chunks, WAV/MP3, `dict_id`, multi-take generation, `request_id`/warnings/latency logging.
 - **Document AI (`doc_ai.extract` — Live Verified)**:
   - Handwritten chit & supplier bill image/PDF upload, validation, async job polling, and review flagging.
 - **Saaras (`saaras:v4` — Live Verified)**:
@@ -126,6 +126,22 @@ cd frontend && npm run build
 ## Password Rotation (Admin & Evaluator)
 To rotate passwords in production, update `ADMIN_PASSWORD` / `EVALUATOR_PASSWORD` in Render environment variables and restart the service (or update the PBKDF2-HMAC-SHA256 hash in `users`). Legacy fallback passwords are automatically rejected and rotated on startup.
 
+## Supported Language Matrix (Live-Verified)
+
+| Language | Code | Mayura Translate | Saaras v4 STT | Bulbul v4 Pro TTS | Verified E2E |
+|---|---|---|---|---|---|
+| Hindi | `hi-IN` | ✅ | ✅ | ✅ | ✅ |
+| Tamil | `ta-IN` | ✅ | ✅ | ✅ | ✅ |
+| English (India) | `en-IN` | ✅ | ✅ | ✅ | ✅ |
+| Bengali | `bn-IN` | ✅ | ✅ | ✅ | ✅ |
+| Gujarati | `gu-IN` | ✅ | ✅ | ✅ | ✅ |
+| Kannada | `kn-IN` | ✅ | ✅ | ✅ | ✅ |
+| Marathi | `mr-IN` | ✅ | ✅ | ✅ | ✅ |
+| Punjabi | `pa-IN` | ✅ | ✅ | ✅ | ✅ |
+| Telugu | `te-IN` | ✅ | ✅ | ✅ | ✅ |
+| Malayalam | `ml-IN` | ✅ | — | — | — |
+| Odia | `od-IN` | ✅ | — | — | — |
+
 ## Known Limitations
-- Bulbul v4 Pro voices are live-verified for `hi-IN`, `ta-IN`, and `en-IN`; the remaining 8 Indian languages are live-verified for Mayura translation only.
+- Bulbul v4 Pro + Saaras v4 are live-verified for 9 languages (`hi-IN`, `ta-IN`, `en-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `mr-IN`, `pa-IN`, `te-IN`); `ml-IN` and `od-IN` are live-verified for Mayura translation only (Bulbul v4 Pro returned HTTP 400 on tested voices).
 - Future Sarvam ecosystem products (Dictate, Voice Agents, Content Studio, Cowork, Token Factory) are documented in [SARVAM_PRODUCT_ROADMAP.md](SARVAM_PRODUCT_ROADMAP.md) and not yet implemented.
