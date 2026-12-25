@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS orders (
     warehouse_target_language TEXT,
     confirmation_audio_url TEXT,
     confirmation_tts_request_id TEXT,
+    idempotency_key TEXT UNIQUE,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (store_id) REFERENCES stores(id),
@@ -226,3 +227,7 @@ def db_session(db_path: str | None = None) -> Generator[sqlite3.Connection, None
 def init_db(db_path: str | None = None) -> None:
     with db_session(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(orders)").fetchall()}
+        if "idempotency_key" not in cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN idempotency_key TEXT")
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency ON orders(idempotency_key)")

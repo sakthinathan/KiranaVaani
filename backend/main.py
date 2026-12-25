@@ -5,7 +5,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.config import get_settings
 from backend.database import db_session, init_db
 from backend.models.seed import seed_database
+from backend.routes.audio import router as audio_router
 from backend.routes.catalog import router as catalog_router
+from backend.routes.documents import router as documents_router
+from backend.routes.orders import router as orders_router
 from backend.routes.tts import router as tts_router
 from backend.utils.error_handler import SarvamServiceError, sarvam_error_response
 
@@ -57,6 +60,9 @@ def create_app() -> FastAPI:
 
     app.include_router(tts_router)
     app.include_router(catalog_router)
+    app.include_router(documents_router)
+    app.include_router(audio_router)
+    app.include_router(orders_router)
     return app
 
 

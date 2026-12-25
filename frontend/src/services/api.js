@@ -41,3 +41,41 @@ export async function fetchProducts() {
   const { data } = await api.get('/api/catalog/products');
   return data;
 }
+
+export async function fetchDemoSamples() {
+  const { data } = await api.get('/api/catalog/samples');
+  return data;
+}
+
+export async function extractDocument(file, sourceLanguage = 'hi-IN') {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('source_language', sourceLanguage);
+  formData.append('source_type', 'handwritten');
+  const { data } = await api.post('/api/documents/extract', formData);
+  return data;
+}
+
+export async function transcribeAudio(file, languageCode = 'unknown', mode = 'codemix') {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('language_code', languageCode);
+  formData.append('mode', mode);
+  const { data } = await api.post('/api/audio/transcribe', formData);
+  return data;
+}
+
+export async function resolveOrder(payload) {
+  const { data } = await api.post('/api/orders/resolve', payload);
+  return data;
+}
+
+export async function createOrder(payload) {
+  const { data } = await api.post('/api/orders', payload);
+  return data;
+}
+
+export async function fetchOrders() {
+  const { data } = await api.get('/api/orders');
+  return data.orders;
+}
