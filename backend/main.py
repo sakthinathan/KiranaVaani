@@ -66,6 +66,8 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "app": "KiranaVaani Pro",
+            "app_env": settings.app_env,
+            "demo_mode": settings.demo_mode and not settings.is_production,
             "sarvam_api_key_configured": settings.has_sarvam_key,
             "bulbul_model": "bulbul:v4-pro",
             "database": {

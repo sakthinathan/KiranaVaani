@@ -10,7 +10,8 @@ Last updated: 2026-12-25
 - **Day 4 — Bulbul v4 Pro Beta Lab & Sarvam Ecosystem Registry**: Completed
 - **Day 5 — Production Hardening, Live Verification, CI/CD & E2E**: Completed
 - **Day 6 — Secure Multi-Tenant Commerce, Persistent Storage & Language Matrix**: Completed
-- **Day 7 — Ship Readiness, Admin Secret Hardening, 10-Language Demo & Submission Kit**: Completed (awaiting manual Render/Vercel deploy & demo video upload)
+- **Day 7 — Ship Readiness, Admin Secret Hardening, 10-Language Demo & Submission Kit**: Completed
+- **Day 8 — Live Deployment Hardening (No Default Prod Passwords, Evaluator Account, Prod Login Gate)**: Completed (awaiting manual Render + Vercel account deployment)
 
 ## Sarvam AI 11-Product Status (`sarvamai==0.1.54a1`)
 

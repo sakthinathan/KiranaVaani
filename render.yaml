@@ -25,5 +25,9 @@ services:
         sync: false
       - key: AUTH_SECRET_KEY
         generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: EVALUATOR_PASSWORD
+        sync: false
       - key: CORS_ORIGINS
         sync: false

@@ -156,24 +156,36 @@ def seed_database(conn: sqlite3.Connection) -> None:
 
     settings = get_settings()
     admin_pw = (os.getenv("ADMIN_PASSWORD") or os.getenv("ADMIN_DEMO_PASSWORD") or "").strip()
+    eval_pw = (os.getenv("EVALUATOR_PASSWORD") or "").strip()
+    eval_dist_pw = (os.getenv("EVALUATOR_DIST_PASSWORD") or "").strip()
 
     if settings.is_production:
         if settings.auth_secret_key == "dev-only-kiranavaani-secret-change-in-prod" or len(settings.auth_secret_key) < 16:
             raise RuntimeError("Production startup blocked: AUTH_SECRET_KEY must be explicitly configured (>=16 chars).")
         if not admin_pw or admin_pw in FORBIDDEN_DEFAULT_ADMIN_PASSWORDS or len(admin_pw) < 12:
             raise RuntimeError("Production startup blocked: strong ADMIN_PASSWORD (>=12 chars, non-default) must be set.")
+        if eval_pw and (eval_pw in FORBIDDEN_DEFAULT_ADMIN_PASSWORDS or len(eval_pw) < 12):
+            raise RuntimeError("Production startup blocked: EVALUATOR_PASSWORD must be >=12 chars and non-default.")
 
     existing_users = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     if existing_users == 0:
-        users_to_seed = [
-            ("kirana_1", _hash_password("kirana123"), "kirana", 1, None),
-            ("kirana_2", _hash_password("kirana123"), "kirana", 2, None),
-            ("distributor_1", _hash_password("dist123"), "distributor", None, 1),
-            ("distributor_2", _hash_password("dist123"), "distributor", None, 2),
-            ("tester_1", _hash_password("tester123"), "tester", None, None),
-        ]
-        if admin_pw:
-            users_to_seed.append(("admin", _hash_password(admin_pw), "admin", 1, 1))
+        if settings.is_production:
+            # In production: never seed predictable demo credentials!
+            users_to_seed = [("admin", _hash_password(admin_pw), "admin", 1, 1)]
+            if eval_pw:
+                users_to_seed.append(("evaluator_kirana", _hash_password(eval_pw), "kirana", 1, None))
+            if eval_dist_pw and len(eval_dist_pw) >= 12:
+                users_to_seed.append(("evaluator_dist", _hash_password(eval_dist_pw), "distributor", None, 1))
+        else:
+            users_to_seed = [
+                ("kirana_1", _hash_password("kirana123"), "kirana", 1, None),
+                ("kirana_2", _hash_password("kirana123"), "kirana", 2, None),
+                ("distributor_1", _hash_password("dist123"), "distributor", None, 1),
+                ("distributor_2", _hash_password("dist123"), "distributor", None, 2),
+                ("tester_1", _hash_password("tester123"), "tester", None, None),
+            ]
+            if admin_pw:
+                users_to_seed.append(("admin", _hash_password(admin_pw), "admin", 1, 1))
         cur.executemany(
             """
             INSERT INTO users (username, password_hash, role, store_id, distributor_id)
