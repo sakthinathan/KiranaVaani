@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     )
     sarvam_timeout_seconds: int = int(os.getenv("SARVAM_TIMEOUT_SECONDS", "90"))
     sarvam_default_dict_id: str = os.getenv("SARVAM_DEFAULT_DICT_ID", "")
+    auth_secret_key: str = os.getenv("AUTH_SECRET_KEY", "dev-only-kiranavaani-secret-change-in-prod")
+    auth_enforced: bool = os.getenv("AUTH_ENFORCED", "false").lower() in ("1", "true", "yes")
 
     @property
     def sqlite_path(self) -> str:

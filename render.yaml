@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kiranavaani-pro-api
+    runtime: python
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: AUTH_ENFORCED
+        value: "true"
+      - key: SARVAM_TIMEOUT_SECONDS
+        value: "90"
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: AUTH_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false

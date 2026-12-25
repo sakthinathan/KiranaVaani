@@ -60,20 +60,22 @@ def transcribe_voice_order(
     content_type: Optional[str] = None,
     language_code: str = "unknown",
     mode: str = "codemix",
-    model: str = "saaras:v3",
+    model: str = "saaras:v4",
 ) -> Dict[str, Any]:
     validate_audio_upload(filename, content)
     client = get_sarvam_client()
     t0 = time.perf_counter()
 
     try:
-        resp = client.speech_to_text.transcribe(
-            file=(filename or "voice_order.wav", content, content_type or "audio/wav"),
-            model=model,
-            mode=mode,
-            language_code=language_code,
-            keyterms=FMCG_KEYTERMS,
-        )
+        kwargs: Dict[str, Any] = {
+            "file": (filename or "voice_order.wav", content, content_type or "audio/wav"),
+            "model": model,
+            "mode": mode,
+            "language_code": language_code,
+        }
+        if model == "saaras:v4":
+            kwargs["keyterms"] = FMCG_KEYTERMS
+        resp = client.speech_to_text.transcribe(**kwargs)
         latency_ms = round((time.perf_counter() - t0) * 1000, 2)
         transcript = getattr(resp, "transcript", "") or ""
         req_id = getattr(resp, "request_id", None)

@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
+from backend.core.auth import AuthUser, get_current_user
+from backend.core.rate_limiter import enforce_ai_rate_limit
 from backend.database import db_session
 from backend.schemas.lab import (
     ChunkingTestRequest,
@@ -23,47 +25,59 @@ from backend.utils.error_handler import SarvamServiceError, raise_http_from_sarv
 router = APIRouter(prefix="/api/lab", tags=["Bulbul v4 Pro Beta Lab"])
 
 
-@router.post("/sessions")
-def create_session(req: LabSessionCreateRequest):
+@router.post("/sessions", dependencies=[Depends(enforce_ai_rate_limit)])
+def create_session(req: LabSessionCreateRequest, user: AuthUser = Depends(get_current_user)):
     try:
-        with db_session() as conn:
-            return create_lab_session(
-                conn=conn,
-                test_name=req.test_name,
-                test_category=req.test_category,
-                language_code=req.language_code,
-                speaker=req.speaker,
-                script_text=req.script_text,
-                dict_id=req.dict_id,
-                takes_count=req.takes_count,
-                output_format=req.output_format,
-                temperature=req.temperature,
-                pace=req.pace,
-            )
+        return create_lab_session(
+            conn=None,
+            test_name=req.test_name,
+            test_category=req.test_category,
+            language_code=req.language_code,
+            speaker=req.speaker,
+            script_text=req.script_text,
+            dict_id=req.dict_id,
+            takes_count=req.takes_count,
+            output_format=req.output_format,
+            temperature=req.temperature,
+            pace=req.pace,
+            owner_id=user.user_id,
+        )
     except SarvamServiceError as exc:
         raise_http_from_sarvam(exc)
 
 
 @router.get("/sessions")
-def list_sessions():
+def list_sessions(user: AuthUser = Depends(get_current_user)):
     with db_session() as conn:
-        rows = conn.execute("SELECT * FROM lab_sessions ORDER BY id DESC").fetchall()
+        if user.role == "admin":
+            rows = conn.execute("SELECT * FROM lab_sessions ORDER BY id DESC").fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM lab_sessions WHERE owner_id = ? ORDER BY id DESC",
+                (user.user_id,),
+            ).fetchall()
         return {"sessions": [_parse_session(r) for r in rows]}
 
 
 @router.get("/sessions/{session_id}")
-def get_session(session_id: int):
+def get_session(session_id: int, user: AuthUser = Depends(get_current_user)):
     try:
         with db_session() as conn:
-            return get_lab_session_detail(conn, session_id)
+            return get_lab_session_detail(
+                conn,
+                session_id,
+                owner_id=user.user_id,
+                is_admin=(user.role == "admin"),
+            )
     except SarvamServiceError as exc:
         raise_http_from_sarvam(exc)
 
 
 @router.post("/sessions/{session_id}/rate")
-def rate_take(session_id: int, req: TakeRatingRequest):
+def rate_take(session_id: int, req: TakeRatingRequest, user: AuthUser = Depends(get_current_user)):
     try:
         with db_session() as conn:
+            get_lab_session_detail(conn, session_id, owner_id=user.user_id, is_admin=(user.role == "admin"))
             return rate_lab_take(
                 conn=conn,
                 session_id=session_id,
@@ -81,9 +95,10 @@ def rate_take(session_id: int, req: TakeRatingRequest):
 
 
 @router.post("/sessions/{session_id}/comments")
-def comment_session(session_id: int, req: SessionFeedbackRequest):
+def comment_session(session_id: int, req: SessionFeedbackRequest, user: AuthUser = Depends(get_current_user)):
     try:
         with db_session() as conn:
+            get_lab_session_detail(conn, session_id, owner_id=user.user_id, is_admin=(user.role == "admin"))
             return add_lab_feedback(
                 conn=conn,
                 session_id=session_id,
@@ -100,9 +115,10 @@ def comment_session(session_id: int, req: SessionFeedbackRequest):
 
 
 @router.get("/sessions/{session_id}/export")
-def export_session(session_id: int):
+def export_session(session_id: int, user: AuthUser = Depends(get_current_user)):
     try:
         with db_session() as conn:
+            get_lab_session_detail(conn, session_id, owner_id=user.user_id, is_admin=(user.role == "admin"))
             md = export_session_markdown(conn, session_id)
             return Response(
                 content=md,
@@ -114,9 +130,10 @@ def export_session(session_id: int):
 
 
 @router.delete("/sessions/{session_id}")
-def remove_session(session_id: int):
+def remove_session(session_id: int, user: AuthUser = Depends(get_current_user)):
     try:
         with db_session() as conn:
+            get_lab_session_detail(conn, session_id, owner_id=user.user_id, is_admin=(user.role == "admin"))
             delete_lab_session(conn, session_id)
             return {"deleted": True, "session_id": session_id}
     except SarvamServiceError as exc:

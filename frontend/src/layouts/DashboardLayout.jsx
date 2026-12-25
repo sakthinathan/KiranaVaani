@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { fetchHealth } from '../services/api';
+import { ensureDemoAuth, fetchHealth } from '../services/api';
 
 const NAV_ITEMS = [
   {
@@ -39,13 +39,15 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     let mounted = true;
-    fetchHealth()
-      .then((data) => {
-        if (mounted) setHealth(data);
-      })
-      .catch((err) => {
-        if (mounted) setHealthError(err?.message || 'Backend unreachable');
-      });
+    ensureDemoAuth('admin').then(() => {
+      fetchHealth()
+        .then((data) => {
+          if (mounted) setHealth(data);
+        })
+        .catch((err) => {
+          if (mounted) setHealthError(err?.message || 'Backend unreachable');
+        });
+    });
     return () => {
       mounted = false;
     };
