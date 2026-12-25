@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   createOrder,
+  assessOrderWithPrism,
+  createWarehouseTicket,
   extractDocument,
   fetchDemoSamples,
   fetchOrders,
@@ -57,6 +59,8 @@ export default function OrderDeskPage() {
   const [reviewReasons, setReviewReasons] = useState([]);
   const [needsReview, setNeedsReview] = useState(false);
   const [savedOrder, setSavedOrder] = useState(null);
+  const [prismResult, setPrismResult] = useState(null);
+  const [warehouseTicket, setWarehouseTicket] = useState(null);
   const [ttsResult, setTtsResult] = useState(null);
 
   useEffect(() => {
@@ -239,6 +243,45 @@ export default function OrderDeskPage() {
     } catch (err) {
       const detail = err?.response?.data?.detail;
       setErrorMsg(detail?.message || (typeof detail === 'string' ? detail : err.message));
+      setProcessingState('failed');
+    }
+  };
+
+  const handleAssessPrism = async () => {
+    if (!savedOrder) return;
+    setProcessingState('assessing');
+    setErrorMsg(null);
+    try {
+      const res = await assessOrderWithPrism({
+        store_id: savedOrder.store_id,
+        order_id: savedOrder.id,
+        order_amount: savedOrder.grand_total,
+        order_notes: savedOrder.raw_input_text || savedOrder.warehouse_ticket_text,
+      });
+      setPrismResult(res);
+      setProcessingState('completed');
+    } catch (err) {
+      setErrorMsg(err?.response?.data?.detail?.message || err.message);
+      setProcessingState('failed');
+    }
+  };
+
+  const handleCreateTicket = async () => {
+    if (!savedOrder) return;
+    setProcessingState('translating');
+    setErrorMsg(null);
+    try {
+      const targetLang = sourceLanguage === 'ta-IN' ? 'hi-IN' : 'en-IN';
+      const ticket = await createWarehouseTicket({
+        order_id: savedOrder.id,
+        target_language: targetLang,
+        translate_notes: true,
+        run_prism: false,
+      });
+      setWarehouseTicket(ticket);
+      setProcessingState('completed');
+    } catch (err) {
+      setErrorMsg(err?.response?.data?.detail?.message || err.message);
       setProcessingState('failed');
     }
   };
@@ -584,25 +627,78 @@ export default function OrderDeskPage() {
             </div>
           )}
 
-          {/* Confirmation & Bulbul Audio */}
+          {/* Confirmation, Prism, Warehouse Ticket & Bulbul Audio */}
           {savedOrder && (
             <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-semibold text-teal-900">
                   Order Confirmed: {savedOrder.order_number} (₹{savedOrder.grand_total})
                 </div>
-                <button
-                  type="button"
-                  onClick={handleGenerateConfirmationAudio}
-                  className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
-                >
-                  <Volume2 className="h-4 w-4" />
-                  Generate Bulbul v4 Pro Confirmation
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleAssessPrism}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                  >
+                    Assess Prism Credit/Urgency
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCreateTicket}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                  >
+                    Create & Translate Ticket
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGenerateConfirmationAudio}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                  >
+                    <Volume2 className="h-4 w-4" />
+                    Bulbul Confirmation
+                  </button>
+                </div>
               </div>
               <div className="text-xs text-slate-700 font-mono bg-white rounded p-2 border border-teal-100">
                 {savedOrder.warehouse_ticket_text}
               </div>
+
+              {prismResult && (
+                <div className="rounded-lg border border-amber-200 bg-white p-3 text-xs space-y-1">
+                  <div className="font-semibold text-amber-900">
+                    Sarvam Prism: Credit Risk = {prismResult.credit_risk?.classification?.toUpperCase()}
+                    {prismResult.credit_risk?.probability != null && ` (${Math.round(prismResult.credit_risk.probability * 100)}%)`}
+                    {' · '}Urgency = {prismResult.urgency?.classification?.toUpperCase()}
+                    {prismResult.urgency?.probability != null && ` (${Math.round(prismResult.urgency.probability * 100)}%)`}
+                  </div>
+                  <div className="text-slate-700">
+                    Recommended Strategy: <strong>{prismResult.recommended_strategy}</strong> ({prismResult.recommended_voice})
+                  </div>
+                  <div className="text-slate-500">{prismResult.credit_risk?.reason}</div>
+                </div>
+              )}
+
+              {warehouseTicket && (
+                <div className="rounded-lg border border-indigo-200 bg-white p-3 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-indigo-900">
+                      Warehouse Ticket {warehouseTicket.ticket_number} ({warehouseTicket.status})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard?.writeText(warehouseTicket.translated_notes || '')}
+                      className="rounded border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Copy Translated Ticket
+                    </button>
+                  </div>
+                  <div className="text-slate-500">Original ({warehouseTicket.store_language}): {warehouseTicket.original_notes}</div>
+                  <div className="text-slate-900 font-medium">
+                    Translated ({warehouseTicket.target_language}): {warehouseTicket.translated_notes}
+                  </div>
+                </div>
+              )}
+
               {ttsResult?.chunks?.[0] && (
                 <AudioPlayerCard
                   title="Order Confirmation Audio"
