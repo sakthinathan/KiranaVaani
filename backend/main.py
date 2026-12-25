@@ -1,0 +1,63 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.config import get_settings
+from backend.database import db_session, init_db
+from backend.models.seed import seed_database
+from backend.routes.catalog import router as catalog_router
+from backend.routes.tts import router as tts_router
+from backend.utils.error_handler import SarvamServiceError, sarvam_error_response
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    with db_session() as conn:
+        seed_database(conn)
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="KiranaVaani Pro API",
+        description="Multilingual AI Voice Commerce Platform powered by Sarvam AI",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(SarvamServiceError)
+    async def handle_sarvam_error(request, exc: SarvamServiceError):
+        return sarvam_error_response(exc)
+
+    @app.get("/health")
+    def health_check():
+        with db_session() as conn:
+            product_count = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+            store_count = conn.execute("SELECT COUNT(*) FROM stores").fetchone()[0]
+        return {
+            "status": "ok",
+            "app": "KiranaVaani Pro",
+            "sarvam_api_key_configured": settings.has_sarvam_key,
+            "bulbul_model": "bulbul:v4-pro",
+            "database": {
+                "products_seeded": product_count,
+                "stores_seeded": store_count,
+            },
+        }
+
+    app.include_router(tts_router)
+    app.include_router(catalog_router)
+    return app
+
+
+app = create_app()

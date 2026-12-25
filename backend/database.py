@@ -1,0 +1,228 @@
+import sqlite3
+from contextlib import contextmanager
+from typing import Generator
+from backend.config import get_settings
+
+
+SCHEMA_SQL = """
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS stores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    owner_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    city TEXT NOT NULL,
+    state TEXT NOT NULL,
+    preferred_language TEXT NOT NULL DEFAULT 'hi-IN',
+    credit_limit REAL NOT NULL DEFAULT 50000.0,
+    outstanding_balance REAL NOT NULL DEFAULT 0.0,
+    is_vip INTEGER NOT NULL DEFAULT 0,
+    payment_terms_days INTEGER NOT NULL DEFAULT 15,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS distributors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    distributor_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    contact_person TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    city TEXT NOT NULL,
+    preferred_language TEXT NOT NULL DEFAULT 'hi-IN',
+    gstin TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sku_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    brand TEXT NOT NULL,
+    category TEXT NOT NULL,
+    pack_size TEXT NOT NULL,
+    base_unit TEXT NOT NULL,
+    units_per_case INTEGER NOT NULL DEFAULT 12,
+    units_per_box INTEGER NOT NULL DEFAULT 12,
+    gst_rate REAL NOT NULL DEFAULT 18.0,
+    unit_price REAL NOT NULL,
+    stock_qty INTEGER NOT NULL DEFAULT 500,
+    aliases TEXT NOT NULL DEFAULT '',
+    is_sample_price INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_number TEXT UNIQUE NOT NULL,
+    store_id INTEGER NOT NULL,
+    distributor_id INTEGER NOT NULL,
+    source_type TEXT NOT NULL DEFAULT 'manual',
+    source_language TEXT NOT NULL DEFAULT 'hi-IN',
+    raw_input_text TEXT,
+    status TEXT NOT NULL DEFAULT 'pending_review',
+    subtotal REAL NOT NULL DEFAULT 0.0,
+    gst_total REAL NOT NULL DEFAULT 0.0,
+    grand_total REAL NOT NULL DEFAULT 0.0,
+    needs_manual_review INTEGER NOT NULL DEFAULT 0,
+    review_reason TEXT,
+    warehouse_ticket_text TEXT,
+    warehouse_ticket_translated TEXT,
+    warehouse_target_language TEXT,
+    confirmation_audio_url TEXT,
+    confirmation_tts_request_id TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (store_id) REFERENCES stores(id),
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id)
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    product_id INTEGER,
+    sku_code TEXT,
+    product_name TEXT NOT NULL,
+    raw_text TEXT,
+    quantity REAL NOT NULL,
+    unit TEXT NOT NULL,
+    normalized_units INTEGER NOT NULL DEFAULT 0,
+    unit_price REAL NOT NULL DEFAULT 0.0,
+    gst_rate REAL NOT NULL DEFAULT 0.0,
+    line_subtotal REAL NOT NULL DEFAULT 0.0,
+    line_gst REAL NOT NULL DEFAULT 0.0,
+    line_total REAL NOT NULL DEFAULT 0.0,
+    confidence REAL,
+    match_status TEXT NOT NULL DEFAULT 'matched',
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id)
+);
+
+CREATE TABLE IF NOT EXISTS khata (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL,
+    order_id INTEGER,
+    entry_type TEXT NOT NULL,
+    amount REAL NOT NULL,
+    balance_after REAL NOT NULL,
+    due_date TEXT,
+    days_overdue INTEGER NOT NULL DEFAULT 0,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (store_id) REFERENCES stores(id),
+    FOREIGN KEY (order_id) REFERENCES orders(id)
+);
+
+CREATE TABLE IF NOT EXISTS broadcasts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scenario TEXT NOT NULL,
+    store_id INTEGER,
+    language_code TEXT NOT NULL,
+    speaker TEXT NOT NULL,
+    emotion TEXT,
+    script_text TEXT NOT NULL,
+    chunk_count INTEGER NOT NULL DEFAULT 1,
+    audio_urls TEXT NOT NULL DEFAULT '[]',
+    request_ids TEXT NOT NULL DEFAULT '[]',
+    warnings TEXT NOT NULL DEFAULT '[]',
+    total_latency_ms REAL NOT NULL DEFAULT 0.0,
+    status TEXT NOT NULL DEFAULT 'completed',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (store_id) REFERENCES stores(id)
+);
+
+CREATE TABLE IF NOT EXISTS translations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER,
+    source_language TEXT NOT NULL,
+    target_language TEXT NOT NULL,
+    source_text TEXT NOT NULL,
+    translated_text TEXT NOT NULL,
+    model_used TEXT NOT NULL,
+    request_id TEXT,
+    latency_ms REAL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id)
+);
+
+CREATE TABLE IF NOT EXISTS prism_assessments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER,
+    store_id INTEGER NOT NULL,
+    credit_risk_prob REAL,
+    urgency_prob REAL,
+    risk_classification TEXT NOT NULL,
+    recommended_tone TEXT NOT NULL,
+    explanation TEXT NOT NULL,
+    human_review_required INTEGER NOT NULL DEFAULT 0,
+    model_used TEXT NOT NULL,
+    request_id TEXT,
+    raw_response TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id),
+    FOREIGN KEY (store_id) REFERENCES stores(id)
+);
+
+CREATE TABLE IF NOT EXISTS tts_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    context_type TEXT NOT NULL DEFAULT 'lab',
+    model TEXT NOT NULL,
+    language_code TEXT NOT NULL,
+    speaker TEXT NOT NULL,
+    text_input TEXT NOT NULL,
+    char_count INTEGER NOT NULL,
+    chunk_index INTEGER NOT NULL DEFAULT 0,
+    chunk_count INTEGER NOT NULL DEFAULT 1,
+    dict_id TEXT,
+    output_format TEXT NOT NULL DEFAULT 'wav',
+    take_number INTEGER NOT NULL DEFAULT 1,
+    request_id TEXT,
+    http_status INTEGER,
+    warnings TEXT,
+    latency_ms REAL,
+    error_message TEXT,
+    audio_path TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS api_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    service_name TEXT NOT NULL,
+    endpoint TEXT NOT NULL,
+    model TEXT,
+    request_id TEXT,
+    http_status INTEGER,
+    latency_ms REAL,
+    status TEXT NOT NULL,
+    error_message TEXT,
+    metadata TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+"""
+
+
+def get_connection(db_path: str | None = None) -> sqlite3.Connection:
+    path = db_path or get_settings().sqlite_path
+    conn = sqlite3.connect(path, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    return conn
+
+
+@contextmanager
+def db_session(db_path: str | None = None) -> Generator[sqlite3.Connection, None, None]:
+    conn = get_connection(db_path)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db(db_path: str | None = None) -> None:
+    with db_session(db_path) as conn:
+        conn.executescript(SCHEMA_SQL)
