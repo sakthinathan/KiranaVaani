@@ -39,6 +39,7 @@ def login(req: LoginRequest):
             role=row["role"],
             store_id=row["store_id"],
             distributor_id=row["distributor_id"],
+            token_version=int(row["token_version"]) if "token_version" in row.keys() else 1,
         )
     token = create_access_token(user)
     return {

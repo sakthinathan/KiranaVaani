@@ -12,7 +12,13 @@ Last updated: 2026-12-25
 - **Day 6 — Secure Multi-Tenant Commerce, Persistent Storage & Language Matrix**: Completed
 - **Day 7 — Ship Readiness, Admin Secret Hardening, 10-Language Demo & Submission Kit**: Completed
 - **Day 8 — Live Deployment Hardening (No Default Prod Passwords, Evaluator Account, Prod Login Gate)**: Completed
-- **Score Improvement Sprint — 9-Language E2E Verification, Catalog Stock UX & Submission Kit**: Completed (awaiting manual Render + Vercel deployment, feedback submission & demo video)
+- **Score Improvement Sprint — 9-Language E2E Verification, Catalog Stock UX & Submission Kit**: Completed
+- **Production Stabilization Sprint — Populated-DB Evaluator Provisioning, Credential Rotation (`token_version`) & Live Vercel/Render Verification**: Completed
+
+## Live Deployment Evidence (Verified 2026-12-25)
+
+- **Frontend (Vercel)**: https://kiranavaani-frontend.vercel.app (`HTTP/2 200`, `VITE_API_BASE_URL` baked into `/assets/index-DXxuZkGf.js`)
+- **Backend (Render)**: https://kiranavaani-pro-api-jz20.onrender.com (`HTTP/2 200` on `/health`, `/docs`, `/api/catalog/languages`; CORS `HTTP/2 200` for `https://kiranavaani-frontend.vercel.app`; `demo-login` returns `403`, unauth `/api/orders` returns `401`)
 
 ## Sarvam AI 11-Product Status (`sarvamai==0.1.54a1`)
 

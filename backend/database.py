@@ -316,6 +316,7 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL,
     store_id INTEGER,
     distributor_id INTEGER,
+    token_version INTEGER NOT NULL DEFAULT 1,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (store_id) REFERENCES stores(id),
@@ -398,6 +399,12 @@ def _apply_migrations(conn: sqlite3.Connection) -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_distributor ON orders(distributor_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_assets_filename ON uploaded_assets(filename)")
         conn.execute("INSERT INTO schema_migrations (version, name) VALUES (4, 'multi_tenant_indexes')")
+
+    if 5 not in applied:
+        u_cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "token_version" not in u_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1")
+        conn.execute("INSERT INTO schema_migrations (version, name) VALUES (5, 'users_token_version')")
 
 
 def init_db(db_path: str | None = None) -> None:

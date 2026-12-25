@@ -166,17 +166,52 @@ def seed_database(conn: sqlite3.Connection) -> None:
             raise RuntimeError("Production startup blocked: strong ADMIN_PASSWORD (>=12 chars, non-default) must be set.")
         if eval_pw and (eval_pw in FORBIDDEN_DEFAULT_ADMIN_PASSWORDS or len(eval_pw) < 12):
             raise RuntimeError("Production startup blocked: EVALUATOR_PASSWORD must be >=12 chars and non-default.")
+        if eval_dist_pw and (eval_dist_pw in FORBIDDEN_DEFAULT_ADMIN_PASSWORDS or len(eval_dist_pw) < 12):
+            raise RuntimeError("Production startup blocked: EVALUATOR_DIST_PASSWORD must be >=12 chars and non-default.")
 
-    existing_users = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    if existing_users == 0:
-        if settings.is_production:
-            # In production: never seed predictable demo credentials!
-            users_to_seed = [("admin", _hash_password(admin_pw), "admin", 1, 1)]
-            if eval_pw:
-                users_to_seed.append(("evaluator_kirana", _hash_password(eval_pw), "kirana", 1, None))
-            if eval_dist_pw and len(eval_dist_pw) >= 12:
-                users_to_seed.append(("evaluator_dist", _hash_password(eval_dist_pw), "distributor", None, 1))
-        else:
+    from backend.core.auth import verify_password
+    from backend.utils.logger import get_logger
+    seed_logger = get_logger(__name__)
+
+    def _provision_or_rotate_managed_user(
+        username: str,
+        raw_password: str,
+        role: str,
+        store_id: int | None,
+        distributor_id: int | None,
+    ) -> None:
+        if not raw_password:
+            return
+        row = cur.execute(
+            "SELECT id, password_hash, token_version FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+        if row is None:
+            cur.execute(
+                """
+                INSERT INTO users (username, password_hash, role, store_id, distributor_id, token_version)
+                VALUES (?, ?, ?, ?, ?, 1)
+                """,
+                (username, _hash_password(raw_password), role, store_id, distributor_id),
+            )
+            seed_logger.info("Provisioned managed account '%s' (role=%s)", username, role)
+        elif settings.is_production and not verify_password(raw_password, row["password_hash"]):
+            # Password changed in production env -> rotate hash and bump token_version to invalidate old sessions
+            new_tv = int(row["token_version"]) + 1
+            cur.execute(
+                "UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?",
+                (_hash_password(raw_password), new_tv, row["id"]),
+            )
+            seed_logger.info("Rotated password and invalidated sessions for '%s' (token_version=%d)", username, new_tv)
+
+    if settings.is_production:
+        # In production: provision/rotate managed accounts safely even if users table already has rows
+        _provision_or_rotate_managed_user("admin", admin_pw, "admin", 1, 1)
+        _provision_or_rotate_managed_user("evaluator_kirana", eval_pw, "kirana", 1, None)
+        _provision_or_rotate_managed_user("evaluator_dist", eval_dist_pw, "distributor", None, 1)
+    else:
+        existing_users = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        if existing_users == 0:
             users_to_seed = [
                 ("kirana_1", _hash_password("kirana123"), "kirana", 1, None),
                 ("kirana_2", _hash_password("kirana123"), "kirana", 2, None),
@@ -186,22 +221,10 @@ def seed_database(conn: sqlite3.Connection) -> None:
             ]
             if admin_pw:
                 users_to_seed.append(("admin", _hash_password(admin_pw), "admin", 1, 1))
-        cur.executemany(
-            """
-            INSERT INTO users (username, password_hash, role, store_id, distributor_id)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            users_to_seed,
-        )
-    elif settings.is_production and admin_pw:
-        # Ensure any pre-existing admin account cannot remain on the old fallback password
-        from backend.core.auth import verify_password
-        admin_row = cur.execute("SELECT id, password_hash FROM users WHERE username = 'admin'").fetchone()
-        if admin_row:
-            for bad_pw in FORBIDDEN_DEFAULT_ADMIN_PASSWORDS:
-                if verify_password(bad_pw, admin_row["password_hash"]):
-                    cur.execute(
-                        "UPDATE users SET password_hash = ? WHERE id = ?",
-                        (_hash_password(admin_pw), admin_row["id"]),
-                    )
-                    break
+            cur.executemany(
+                """
+                INSERT INTO users (username, password_hash, role, store_id, distributor_id)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                users_to_seed,
+            )

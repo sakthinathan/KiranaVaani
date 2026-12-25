@@ -99,24 +99,25 @@ cd frontend && npm run build
 
 ---
 
-## Deployment (Vercel + Render)
+## Deployment (Vercel + Render — Live Verified)
 
-- **Live Application URL (Vercel)**: *Pending manual Vercel deployment (CLI not authenticated in build environment)*
-- **Backend API URL (Render)**: *Pending manual Render deployment (CLI not authenticated in build environment)*
-- **API Health URL**: `<RENDER_URL>/health`
-- **API Documentation URL**: `<RENDER_URL>/docs`
+- **Live Application URL (Vercel)**: https://kiranavaani-frontend.vercel.app
+- **Backend API URL (Render)**: https://kiranavaani-pro-api-jz20.onrender.com
+- **API Health URL**: https://kiranavaani-pro-api-jz20.onrender.com/health
+- **API Documentation URL**: https://kiranavaani-pro-api-jz20.onrender.com/docs
 
 ### Render Backend Setup
 1. Connect `https://github.com/sakthinathan/KiranaVaani` as a Blueprint in Render using [render.yaml](render.yaml) (provisions a 1 GB persistent disk at `/var/data/kiranavaani` for SQLite, audio, and uploaded documents).
 2. Set the secret environment variables in Render Dashboard:
    - `SARVAM_API_KEY`: Your Sarvam AI API key
-   - `CORS_ORIGINS`: Your deployed Vercel URL (e.g. `https://kiranavaani-pro.vercel.app`)
+   - `CORS_ORIGINS`: `https://kiranavaani-frontend.vercel.app`
    - `ADMIN_PASSWORD`: Strong unique password (>=12 chars)
    - `EVALUATOR_PASSWORD`: Strong password (>=12 chars) to provision least-privilege `evaluator_kirana` (Store #1)
+   - `EVALUATOR_DIST_PASSWORD` *(optional)*: Strong password (>=12 chars) to provision `evaluator_dist` (Distributor #1)
 
 ### Vercel Frontend Setup
 1. Import `https://github.com/sakthinathan/KiranaVaani` in Vercel with Root Directory `frontend`, Framework `Vite`, Build Command `npm run build`, Output Directory `dist` (uses [frontend/vercel.json](frontend/vercel.json)).
-2. Set `VITE_API_BASE_URL` to your Render backend URL.
+2. Set `VITE_API_BASE_URL` = `https://kiranavaani-pro-api-jz20.onrender.com`.
 
 ### Evaluator & Demo Access
 - **Production**: Demo switcher and predictable passwords are disabled (`DEMO_MODE=false`). Sign in at the login screen with `evaluator_kirana` (or `admin` / `evaluator_dist`) using the configured credentials.
@@ -124,7 +125,10 @@ cd frontend && npm run build
 - **Submission Kit**: See [HACKATHON_SUBMISSION_KIT.md](HACKATHON_SUBMISSION_KIT.md) for the score tracker, demo video script, and social post drafts.
 
 ## Password Rotation (Admin & Evaluator)
-To rotate passwords in production, update `ADMIN_PASSWORD` / `EVALUATOR_PASSWORD` in Render environment variables and restart the service (or update the PBKDF2-HMAC-SHA256 hash in `users`). Legacy fallback passwords are automatically rejected and rotated on startup.
+To rotate `ADMIN_PASSWORD`, `EVALUATOR_PASSWORD`, or `EVALUATOR_DIST_PASSWORD` in production:
+1. Update the environment variable in Render Dashboard and restart/redeploy the service.
+2. On startup, `seed_database` compares the new password against the stored PBKDF2-HMAC-SHA256 hash; if changed, it updates the hash, increments `users.token_version`, and immediately invalidates all previously issued sessions for that account (`401 Session invalidated due to credential rotation`).
+3. If the environment variable is unchanged, existing accounts and active sessions are preserved untouched. Password hashes and plaintext secrets are never logged.
 
 ## Supported Language Matrix (Live-Verified)
 

@@ -175,7 +175,7 @@ def test_migrations_and_language_matrix(secure_app):
     init_db(db_path)
     with db_session(db_path) as conn:
         versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall()]
-        assert versions == [1, 2, 3, 4]
+        assert versions == [1, 2, 3, 4, 5]
 
     with TestClient(app) as client:
         langs = client.get("/api/catalog/languages")
