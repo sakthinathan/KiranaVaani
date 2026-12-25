@@ -308,14 +308,49 @@ CREATE TABLE IF NOT EXISTS lab_feedback (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (session_id) REFERENCES lab_sessions(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL,
+    store_id INTEGER,
+    distributor_id INTEGER,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (store_id) REFERENCES stores(id),
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id)
+);
+
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    jti TEXT PRIMARY KEY,
+    revoked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS uploaded_assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    filename TEXT UNIQUE NOT NULL,
+    asset_type TEXT NOT NULL,
+    owner_id TEXT NOT NULL,
+    store_id INTEGER,
+    distributor_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
 def get_connection(db_path: str | None = None) -> sqlite3.Connection:
     path = db_path or get_settings().sqlite_path
-    conn = sqlite3.connect(path, check_same_thread=False)
+    conn = sqlite3.connect(path, check_same_thread=False, timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA journal_mode = WAL;")
     return conn
 
 
@@ -332,18 +367,40 @@ def db_session(db_path: str | None = None) -> Generator[sqlite3.Connection, None
         conn.close()
 
 
-def init_db(db_path: str | None = None) -> None:
-    with db_session(db_path) as conn:
-        conn.executescript(SCHEMA_SQL)
+def _apply_migrations(conn: sqlite3.Connection) -> None:
+    applied = {r[0] for r in conn.execute("SELECT version FROM schema_migrations").fetchall()}
+
+    if 1 not in applied:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(orders)").fetchall()}
         if "idempotency_key" not in cols:
             conn.execute("ALTER TABLE orders ADD COLUMN idempotency_key TEXT")
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency ON orders(idempotency_key)")
+        conn.execute("INSERT INTO schema_migrations (version, name) VALUES (1, 'orders_idempotency_key')")
+
+    if 2 not in applied:
         b_cols = {r[1] for r in conn.execute("PRAGMA table_info(broadcasts)").fetchall()}
         if "title" not in b_cols:
             conn.execute("ALTER TABLE broadcasts ADD COLUMN title TEXT")
         if "translated_script" not in b_cols:
             conn.execute("ALTER TABLE broadcasts ADD COLUMN translated_script TEXT")
+        if "distributor_id" not in b_cols:
+            conn.execute("ALTER TABLE broadcasts ADD COLUMN distributor_id INTEGER DEFAULT 1")
+        conn.execute("INSERT INTO schema_migrations (version, name) VALUES (2, 'broadcasts_metadata_and_tenant')")
+
+    if 3 not in applied:
         l_cols = {r[1] for r in conn.execute("PRAGMA table_info(lab_sessions)").fetchall()}
         if "owner_id" not in l_cols:
             conn.execute("ALTER TABLE lab_sessions ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'admin'")
+        conn.execute("INSERT INTO schema_migrations (version, name) VALUES (3, 'lab_sessions_owner_id')")
+
+    if 4 not in applied:
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_store ON orders(store_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_distributor ON orders(distributor_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_assets_filename ON uploaded_assets(filename)")
+        conn.execute("INSERT INTO schema_migrations (version, name) VALUES (4, 'multi_tenant_indexes')")
+
+
+def init_db(db_path: str | None = None) -> None:
+    with db_session(db_path) as conn:
+        conn.executescript(SCHEMA_SQL)
+        _apply_migrations(conn)

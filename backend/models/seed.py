@@ -1,5 +1,13 @@
+import hashlib
+import os
 import sqlite3
 from typing import List, Tuple
+
+
+def _hash_password(password: str) -> str:
+    salt = os.urandom(16).hex()
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+    return f"pbkdf2_sha256${salt}${dk}"
 
 SAMPLE_STORES: List[Tuple] = [
     ("STR-TN-001", "Sri Murugan Stores", "Karthik Sundaram", "+91-98401-11223", "Chennai", "Tamil Nadu", "ta-IN", 75000.0, 12500.0, 1, 15),
@@ -140,5 +148,22 @@ def seed_database(conn: sqlite3.Connection) -> None:
                 (3, None, "payment", -15000.0, 8200.0, "2027-01-10", 0, "NEFT payment received on time"),
                 (4, None, "invoice", 38500.0, 38500.0, "2026-11-28", 27, "High credit utilization (96%) — overdue 27 days"),
                 (5, None, "invoice", 18000.0, 18000.0, "2026-12-28", 0, "Current invoice within credit terms"),
+            ],
+        )
+
+    existing_users = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    if existing_users == 0:
+        cur.executemany(
+            """
+            INSERT INTO users (username, password_hash, role, store_id, distributor_id)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            [
+                ("kirana_1", _hash_password("kirana123"), "kirana", 1, None),
+                ("kirana_2", _hash_password("kirana123"), "kirana", 2, None),
+                ("distributor_1", _hash_password("dist123"), "distributor", None, 1),
+                ("distributor_2", _hash_password("dist123"), "distributor", None, 2),
+                ("tester_1", _hash_password("tester123"), "tester", None, None),
+                ("admin", _hash_password(os.getenv("ADMIN_DEMO_PASSWORD", "Admin@Kirana2026")), "admin", 1, 1),
             ],
         )

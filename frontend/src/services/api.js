@@ -39,7 +39,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export async function ensureDemoAuth(accountId = 'admin') {
+export async function ensureDemoAuth(accountId = 'kirana_1') {
   if (getAuthToken()) return getAuthToken();
   try {
     const { data } = await api.post('/api/auth/demo-login', { account_id: accountId });
@@ -48,9 +48,39 @@ export async function ensureDemoAuth(accountId = 'admin') {
       return data.access_token;
     }
   } catch {
-    // Non-fatal if auth is not enforced in local dev
+    // Non-fatal if demo login is disabled in production
   }
   return '';
+}
+
+export async function loginWithCredentials(username, password) {
+  const { data } = await api.post('/api/auth/login', { username, password });
+  if (data?.access_token) setAuthToken(data.access_token);
+  return data;
+}
+
+export async function demoLoginAccount(accountId) {
+  const { data } = await api.post('/api/auth/demo-login', { account_id: accountId });
+  if (data?.access_token) setAuthToken(data.access_token);
+  return data;
+}
+
+export async function logoutSession() {
+  try {
+    await api.post('/api/auth/logout');
+  } finally {
+    setAuthToken('');
+  }
+}
+
+export async function fetchCurrentUser() {
+  const { data } = await api.get('/api/auth/me');
+  return data.user;
+}
+
+export async function fetchLanguageMatrix() {
+  const { data } = await api.get('/api/catalog/languages');
+  return data.languages;
 }
 
 export async function fetchHealth() {

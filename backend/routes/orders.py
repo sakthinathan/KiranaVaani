@@ -1,8 +1,10 @@
 import uuid
 from typing import Any, Dict, List
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from backend.core.auth import AuthUser, get_current_user
 from backend.core.order_engine import resolve_order_items
+from backend.core.tenant import check_order_access, ensure_business_access, resolve_store_id_for_user
 from backend.database import db_session
 from backend.schemas.orders import (
     OrderCreateRequest,
@@ -44,7 +46,8 @@ def _build_warehouse_ticket(store_name: str, items: List[Dict[str, Any]]) -> str
 
 
 @router.post("/resolve", response_model=OrderResolveResponse)
-def resolve_order(req: OrderResolveRequest):
+def resolve_order(req: OrderResolveRequest, user: AuthUser = Depends(get_current_user)):
+    resolve_store_id_for_user(user, req.store_id)
     try:
         with db_session() as conn:
             items_dicts = [i.model_dump() for i in req.items] if req.items else None
@@ -60,9 +63,10 @@ def resolve_order(req: OrderResolveRequest):
 
 
 @router.post("")
-def create_order(req: OrderCreateRequest):
+def create_order(req: OrderCreateRequest, user: AuthUser = Depends(get_current_user)):
     if not req.items:
         raise HTTPException(status_code=422, detail="Order must contain at least one item.")
+    effective_store_id = resolve_store_id_for_user(user, req.store_id)
 
     with db_session() as conn:
         if req.idempotency_key:
@@ -72,12 +76,13 @@ def create_order(req: OrderCreateRequest):
             ).fetchone()
             if existing:
                 order = _fetch_order_with_items(conn, existing["id"])
+                check_order_access(order, user)
                 order["duplicate_prevented"] = True
                 return order
 
-        store = conn.execute("SELECT * FROM stores WHERE id = ?", (req.store_id,)).fetchone()
+        store = conn.execute("SELECT * FROM stores WHERE id = ?", (effective_store_id,)).fetchone()
         if not store:
-            raise HTTPException(status_code=404, detail=f"Store {req.store_id} not found")
+            raise HTTPException(status_code=404, detail=f"Store {effective_store_id} not found")
 
         dist = conn.execute("SELECT * FROM distributors WHERE id = ?", (req.distributor_id,)).fetchone()
         if not dist:
@@ -115,7 +120,7 @@ def create_order(req: OrderCreateRequest):
             """,
             (
                 order_number,
-                req.store_id,
+                effective_store_id,
                 req.distributor_id,
                 req.source_type,
                 req.source_language,
@@ -164,30 +169,37 @@ def create_order(req: OrderCreateRequest):
 
 
 @router.get("")
-def list_orders():
+def list_orders(user: AuthUser = Depends(get_current_user)):
+    ensure_business_access(user)
+    base_sql = """
+        SELECT o.*, s.name AS store_name, d.name AS distributor_name
+        FROM orders o
+        LEFT JOIN stores s ON o.store_id = s.id
+        LEFT JOIN distributors d ON o.distributor_id = d.id
+    """
     with db_session() as conn:
-        rows = conn.execute(
-            """
-            SELECT o.*, s.name AS store_name, d.name AS distributor_name
-            FROM orders o
-            LEFT JOIN stores s ON o.store_id = s.id
-            LEFT JOIN distributors d ON o.distributor_id = d.id
-            ORDER BY o.id DESC
-            """
-        ).fetchall()
+        if user.role == "kirana":
+            rows = conn.execute(base_sql + " WHERE o.store_id = ? ORDER BY o.id DESC", (user.store_id,)).fetchall()
+        elif user.role == "distributor":
+            rows = conn.execute(base_sql + " WHERE o.distributor_id = ? ORDER BY o.id DESC", (user.distributor_id,)).fetchall()
+        else:
+            rows = conn.execute(base_sql + " ORDER BY o.id DESC").fetchall()
         return {"orders": [dict(r) for r in rows]}
 
 
 @router.get("/{order_id}")
-def get_order(order_id: int):
+def get_order(order_id: int, user: AuthUser = Depends(get_current_user)):
     with db_session() as conn:
-        return _fetch_order_with_items(conn, order_id)
+        order = _fetch_order_with_items(conn, order_id)
+        check_order_access(order, user)
+        return order
 
 
 @router.put("/{order_id}")
-def update_order(order_id: int, req: OrderUpdateRequest):
+def update_order(order_id: int, req: OrderUpdateRequest, user: AuthUser = Depends(get_current_user)):
     with db_session() as conn:
         existing = _fetch_order_with_items(conn, order_id)
+        check_order_access(existing, user)
         store = conn.execute("SELECT name FROM stores WHERE id = ?", (existing["store_id"],)).fetchone()
         store_name = store["name"] if store else "Kirana Store"
 

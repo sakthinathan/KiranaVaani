@@ -53,8 +53,11 @@ Distributor Intelligence Layer
   - Tamil ↔ Hindi ↔ English translation with deterministic token protection for SKU codes and order/ticket IDs.
 - **Bulbul Beta Tester Lab & 11-Product Registry**:
   - Persistent test sessions, A/B take comparison, actual playback `listened` tracking, 1–5 human ratings, structured feedback, one-click Markdown report export, and Sarvam ecosystem registry (`SARVAM_PRODUCT_ROADMAP.md`).
-- **Production Security**:
-  - HMAC-SHA256 Bearer authentication (`/api/auth/demo-login`), role-based & session ownership enforcement, protected audio/document downloads (`?token=`), sliding-window AI rate limiting, and `X-Correlation-ID` request tracing.
+- **Production Security & Multi-Tenancy (Day 6)**:
+  - Credentialed PBKDF2-HMAC-SHA256 login (`/api/auth/login`), token revocation (`/api/auth/logout`), and demo-mode guardrails (`/api/auth/demo-login` disabled in production and never issues `admin` tokens).
+  - Strict tenant isolation: `kirana` shops only access their own store's orders, tickets, and files; `distributor` accounts only access their assigned tickets and broadcasts; `tester` accounts are blocked from business records (`403`).
+  - Versioned SQLite migrations (`schema_migrations`) and persistent disk storage (`STORAGE_DIR` + `render.yaml` 1 GB disk mount).
+  - Verified 11-language capability matrix (`GET /api/catalog/languages`).
 
 ---
 
@@ -62,8 +65,8 @@ Distributor Intelligence Layer
 
 | Category | Endpoints |
 |---|---|
-| **Auth & Health** | `GET /health`, `POST /api/auth/demo-login`, `GET /api/auth/me` |
-| **Catalog** | `GET /api/catalog/products`, `GET /api/catalog/stores`, `GET /api/catalog/distributors`, `GET /api/catalog/samples` |
+| **Auth & Health** | `GET /health`, `POST /api/auth/login`, `POST /api/auth/demo-login`, `POST /api/auth/logout`, `GET /api/auth/me` |
+| **Catalog** | `GET /api/catalog/products`, `GET /api/catalog/stores`, `GET /api/catalog/distributors`, `GET /api/catalog/samples`, `GET /api/catalog/languages` |
 | **Document AI** | `POST /api/documents/extract`, `GET /api/documents/files/{filename}` |
 | **Saaras** | `POST /api/audio/transcribe` |
 | **Orders** | `POST /api/orders/resolve`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{id}`, `PUT /api/orders/{id}` |

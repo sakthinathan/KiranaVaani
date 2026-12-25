@@ -1,7 +1,10 @@
 import json
+from pathlib import Path
 from typing import Any, Dict
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from backend.core.auth import AuthUser, require_roles
+from backend.core.tenant import register_asset, resolve_distributor_id_for_user
 from backend.core.voice_validator import validate_pro_voice_language
 from backend.database import db_session
 from backend.schemas.broadcasts import BroadcastCreateRequest
@@ -23,7 +26,8 @@ def _parse_broadcast_row(row) -> Dict[str, Any]:
 
 
 @router.post("")
-def create_broadcast(req: BroadcastCreateRequest):
+def create_broadcast(req: BroadcastCreateRequest, user: AuthUser = Depends(require_roles("distributor", "admin"))):
+    eff_dist_id = resolve_distributor_id_for_user(user, None)
     try:
         validate_pro_voice_language(req.speaker, req.language_code)
     except SarvamServiceError as exc:
@@ -54,19 +58,22 @@ def create_broadcast(req: BroadcastCreateRequest):
             )
 
             audio_urls = [c["audio_url"] for c in tts_res["chunks"]]
+            for ch in tts_res["chunks"]:
+                register_asset(ch["filename"], "audio", user, conn=conn)
             cur = conn.cursor()
             cur.execute(
                 """
                 INSERT INTO broadcasts (
-                    title, scenario, store_id, language_code, speaker, emotion,
+                    title, scenario, store_id, distributor_id, language_code, speaker, emotion,
                     script_text, translated_script, chunk_count, audio_urls,
                     request_ids, warnings, total_latency_ms, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     req.title,
                     req.scenario,
                     req.store_id,
+                    eff_dist_id,
                     req.language_code,
                     req.speaker,
                     req.emotion,
@@ -90,21 +97,33 @@ def create_broadcast(req: BroadcastCreateRequest):
 
 
 @router.get("")
-def list_broadcasts():
+def list_broadcasts(user: AuthUser = Depends(require_roles("distributor", "admin"))):
     with db_session() as conn:
-        rows = conn.execute(
-            """
-            SELECT b.*, s.name AS store_name
-            FROM broadcasts b
-            LEFT JOIN stores s ON b.store_id = s.id
-            ORDER BY b.id DESC
-            """
-        ).fetchall()
+        if user.role == "distributor":
+            rows = conn.execute(
+                """
+                SELECT b.*, s.name AS store_name
+                FROM broadcasts b
+                LEFT JOIN stores s ON b.store_id = s.id
+                WHERE b.distributor_id = ?
+                ORDER BY b.id DESC
+                """,
+                (user.distributor_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT b.*, s.name AS store_name
+                FROM broadcasts b
+                LEFT JOIN stores s ON b.store_id = s.id
+                ORDER BY b.id DESC
+                """
+            ).fetchall()
         return {"broadcasts": [_parse_broadcast_row(r) for r in rows]}
 
 
 @router.get("/{broadcast_id}")
-def get_broadcast(broadcast_id: int):
+def get_broadcast(broadcast_id: int, user: AuthUser = Depends(require_roles("distributor", "admin"))):
     with db_session() as conn:
         row = conn.execute(
             """
@@ -117,4 +136,6 @@ def get_broadcast(broadcast_id: int):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail=f"Broadcast campaign {broadcast_id} not found")
+        if user.role == "distributor" and row["distributor_id"] != user.distributor_id:
+            raise HTTPException(status_code=403, detail="Access denied: campaign belongs to another distributor.")
         return _parse_broadcast_row(row)
