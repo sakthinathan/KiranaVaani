@@ -5,6 +5,7 @@ import OrderDeskPage from './pages/OrderDeskPage';
 import BroadcastStudioPage from './pages/BroadcastStudioPage';
 import BulbulLabPage from './pages/BulbulLabPage';
 import DistributorWorkspacePage from './pages/DistributorWorkspacePage';
+import IntegrationsPage from './pages/IntegrationsPage';
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
           <Route path="/broadcast" element={<BroadcastStudioPage />} />
           <Route path="/lab" element={<BulbulLabPage />} />
           <Route path="/distributor" element={<DistributorWorkspacePage />} />
+          <Route path="/integrations" element={<IntegrationsPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

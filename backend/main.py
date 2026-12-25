@@ -9,6 +9,8 @@ from backend.routes.audio import router as audio_router
 from backend.routes.broadcasts import router as broadcasts_router
 from backend.routes.catalog import router as catalog_router
 from backend.routes.documents import router as documents_router
+from backend.routes.integrations import router as integrations_router
+from backend.routes.lab import router as lab_router
 from backend.routes.orders import router as orders_router
 from backend.routes.prism import router as prism_router
 from backend.routes.translation import router as translation_router
@@ -71,6 +73,8 @@ def create_app() -> FastAPI:
     app.include_router(translation_router)
     app.include_router(warehouse_router)
     app.include_router(broadcasts_router)
+    app.include_router(lab_router)
+    app.include_router(integrations_router)
     return app
 
 

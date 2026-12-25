@@ -10,6 +10,7 @@ from sarvamai.core.api_error import ApiError
 
 from backend.config import get_settings
 from backend.core.tts_chunker import MAX_BULBUL_PRO_CHARS, chunk_text_for_bulbul
+from backend.core.voice_validator import VERIFIED_PRO_VOICES, validate_pro_voice_language
 from backend.database import db_session
 from backend.services.sarvam_client import get_sarvam_client
 from backend.utils.error_handler import SarvamServiceError, map_sarvam_http_error
@@ -21,18 +22,8 @@ BULBUL_PRO_MODEL = "bulbul:v4-pro"
 GENERATED_AUDIO_DIR = Path(__file__).resolve().parent.parent / "samples" / "generated"
 GENERATED_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
-# Curated Pro-compatible voices from sarvamai==0.1.54a1 SDK
-PRO_VOICES: List[Dict[str, str]] = [
-    {"id": "ishita_hi_ads_informal", "label": "Ishita (Hindi Ads Informal)", "language": "hi-IN", "role": "Promotions & Festive"},
-    {"id": "roopa_hi_recovery", "label": "Roopa (Hindi Recovery)", "language": "hi-IN", "role": "Payment Reminders"},
-    {"id": "ritu_hi_customer_warm", "label": "Ritu (Hindi Customer Warm)", "language": "hi-IN", "role": "Order Confirmation"},
-    {"id": "gokul_ta_narration", "label": "Gokul (Tamil Narration)", "language": "ta-IN", "role": "Tamil Order & Alerts"},
-    {"id": "nila_ta_customer", "label": "Nila (Tamil Customer)", "language": "ta-IN", "role": "Tamil Customer Care"},
-    {"id": "aravind_ta_ads", "label": "Aravind (Tamil Ads)", "language": "ta-IN", "role": "Tamil Promotions"},
-    {"id": "thenmozhi_ta_customer", "label": "Thenmozhi (Tamil Customer)", "language": "ta-IN", "role": "Tamil Support"},
-    {"id": "ishita_enhi_customer_expressive", "label": "Ishita (En-Hi Expressive)", "language": "en-IN", "role": "Bilingual Kirana"},
-    {"id": "shubh_en_ads", "label": "Shubh (English Ads)", "language": "en-IN", "role": "English Broadcast"},
-]
+# Re-export live-verified Pro-compatible voices
+PRO_VOICES: List[Dict[str, str]] = VERIFIED_PRO_VOICES
 
 
 def _save_audio_base64(b64_audio: str, output_format: str, prefix: str = "bulbul") -> str:
@@ -118,6 +109,8 @@ def synthesize_bulbul_v4_pro(
             status_code=400,
             service="bulbul",
         )
+
+    validate_pro_voice_language(speaker, language_code)
 
     try:
         chunks = chunk_text_for_bulbul(

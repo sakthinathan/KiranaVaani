@@ -6,6 +6,7 @@ import {
   FlaskConical,
   Store,
   Truck,
+  Boxes,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -106,6 +107,22 @@ export default function DashboardLayout() {
               <div>
                 <div className="text-sm font-semibold">Distributor Workspace</div>
                 <div className="text-xs text-slate-400">Inbox, Prism & Tickets</div>
+              </div>
+            </NavLink>
+            <NavLink
+              to="/integrations"
+              className={({ isActive }) =>
+                `flex items-start gap-3 rounded-xl px-3.5 py-3 transition mt-1 ${
+                  isActive
+                    ? 'bg-indigo-600/20 text-white border border-indigo-500/40'
+                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent'
+                }`
+              }
+            >
+              <Boxes className="h-5 w-5 mt-0.5 text-teal-400 shrink-0" />
+              <div>
+                <div className="text-sm font-semibold">Sarvam Integrations</div>
+                <div className="text-xs text-slate-400">11-Product Registry</div>
               </div>
             </NavLink>
           </div>

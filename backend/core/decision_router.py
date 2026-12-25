@@ -85,7 +85,7 @@ def build_tone_routed_script(
     is_tamil = language_code == "ta-IN"
 
     if strategy == "polite_firm_payment_reminder":
-        speaker = "roopa_hi_recovery" if not is_tamil else "nila_ta_customer"
+        speaker = "roopa_hi_recovery" if not is_tamil else "gokul_ta_narration"
         bal = round(outstanding_balance or 0.0, 2)
         text = (
             f"வணக்கம் {store_name}, உங்கள் நிலுவைத் தொகை {bal} ரூபாய் விரைவில் செலுத்தவும். நன்றி."
