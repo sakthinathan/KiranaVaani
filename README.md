@@ -101,5 +101,13 @@ cd frontend && npm run build
 
 ## Deployment (Vercel + Render)
 
-- **Backend (Render)**: Uses `render.yaml`. Set `SARVAM_API_KEY`, `CORS_ORIGINS` (your Vercel URL), and `AUTH_ENFORCED=true`.
+- **Backend (Render)**: Uses `render.yaml` (1 GB persistent disk at `/var/data/kiranavaani`). Set `SARVAM_API_KEY`, `CORS_ORIGINS` (your Vercel URL), `AUTH_ENFORCED=true`, `DEMO_MODE=false`, `APP_ENV=production`, `AUTH_SECRET_KEY` (>=16 chars), and `ADMIN_PASSWORD` (>=12 chars, non-default).
 - **Frontend (Vercel)**: Root directory `frontend/`, uses `frontend/vercel.json`, set `VITE_API_BASE_URL` to your Render backend URL.
+- **Public URLs & Demo Video**: *Pending manual Render/Vercel deployment & video upload — see [HACKATHON_SUBMISSION_KIT.md](file:///Users/sakthi/Documents/Sarvam/KiranaVaani/HACKATHON_SUBMISSION_KIT.md) for exact submission checklist, score tracker, video script, and social post drafts.*
+
+## Password Rotation (Admin)
+To rotate the admin password in production, update `ADMIN_PASSWORD` in Render environment variables and restart the service, or hash a new PBKDF2-HMAC-SHA256 password in the `users` table. Default fallback passwords are automatically rejected and rotated on production startup.
+
+## Known Limitations
+- Bulbul v4 Pro voices are live-verified for `hi-IN`, `ta-IN`, and `en-IN`; the remaining 8 Indian languages are live-verified for Mayura translation only.
+- Future Sarvam ecosystem products (Dictate, Voice Agents, Content Studio, Cowork, Token Factory) are documented in [SARVAM_PRODUCT_ROADMAP.md](file:///Users/sakthi/Documents/Sarvam/KiranaVaani/SARVAM_PRODUCT_ROADMAP.md) and not yet implemented.

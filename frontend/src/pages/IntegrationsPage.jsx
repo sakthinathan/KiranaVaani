@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Boxes, ExternalLink, CheckCircle2, Clock, AlertCircle, Globe } from 'lucide-react';
-import { fetchLanguageMatrix, fetchSarvamIntegrations } from '../services/api';
+import { Boxes, ExternalLink, CheckCircle2, Clock, AlertCircle, Globe, Languages, Volume2, Loader2 } from 'lucide-react';
+import { fetchLanguageMatrix, fetchSarvamIntegrations, generateTTS, translateText } from '../services/api';
+import AudioPlayerCard from '../components/AudioPlayerCard';
 
 const STATUS_BADGE = {
   LIVE_VERIFIED: 'bg-teal-100 text-teal-800 border-teal-200',
@@ -13,11 +14,49 @@ const STATUS_BADGE = {
 export default function IntegrationsPage() {
   const [products, setProducts] = useState([]);
   const [languages, setLanguages] = useState([]);
+  const [demoLang, setDemoLang] = useState('ta-IN');
+  const [demoInput, setDemoInput] = useState('Store: Sri Murugan Stores | 2 case Surf Excel 1kg (FMCG-001), 5 box Parle-G (FMCG-002)');
+  const [demoTranslated, setDemoTranslated] = useState(null);
+  const [demoAudio, setDemoAudio] = useState(null);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState(null);
 
   useEffect(() => {
     fetchSarvamIntegrations().then(setProducts).catch(() => {});
     fetchLanguageMatrix().then(setLanguages).catch(() => {});
   }, []);
+
+  const selectedLangMeta = languages.find((l) => l.code === demoLang);
+
+  const handleRunLangDemo = async () => {
+    setDemoLoading(true);
+    setDemoError(null);
+    setDemoTranslated(null);
+    setDemoAudio(null);
+    try {
+      const tr = await translateText({
+        text: demoInput,
+        source_language: 'en-IN',
+        target_language: demoLang,
+        scenario: 'language_matrix_demo',
+      });
+      setDemoTranslated(tr);
+      if (selectedLangMeta?.bulbul_v4_pro && selectedLangMeta?.verified_pro_voices?.length) {
+        const tts = await generateTTS({
+          text: tr.translated_text.slice(0, 480),
+          language_code: demoLang,
+          speaker: selectedLangMeta.verified_pro_voices[0],
+          output_format: 'wav',
+          context_type: 'language_demo',
+        });
+        setDemoAudio(tts);
+      }
+    } catch (err) {
+      setDemoError(err?.response?.data?.detail?.message || err?.response?.data?.detail || err.message);
+    } finally {
+      setDemoLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -87,6 +126,69 @@ export default function IntegrationsPage() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Interactive 10-Language Demo */}
+      <div className="rounded-xl border border-indigo-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="flex items-center gap-2">
+          <Languages className="h-5 w-5 text-teal-600" />
+          <h3 className="text-sm font-bold text-slate-900">Interactive 10+ Language Demonstration (Mayura + Verified Bulbul)</h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Target Indian Language</label>
+            <select
+              value={demoLang}
+              onChange={(e) => setDemoLang(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              {languages.map((l) => (
+                <option key={l.code} value={l.code}>{l.name} ({l.code})</option>
+              ))}
+            </select>
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Order Text (SKU & Brand Preservation)</label>
+            <input
+              type="text"
+              value={demoInput}
+              onChange={(e) => setDemoInput(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-slate-500">
+            {selectedLangMeta?.bulbul_v4_pro
+              ? `Verified Bulbul v4 Pro voice: ${selectedLangMeta.verified_pro_voices[0]}`
+              : 'Mayura translation verified; Bulbul v4 Pro voice not yet verified for this language.'}
+          </span>
+          <button
+            type="button"
+            onClick={handleRunLangDemo}
+            disabled={demoLoading}
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+          >
+            {demoLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Volume2 className="h-3.5 w-3.5" />}
+            Run Language Demo
+          </button>
+        </div>
+        {demoError && <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded p-2.5">{demoError}</div>}
+        {demoTranslated && (
+          <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
+            <div className="font-semibold text-slate-700">Mayura Output ({demoTranslated.target_language} · {demoTranslated.latency_ms} ms):</div>
+            <div className="text-slate-900 font-medium">{demoTranslated.translated_text}</div>
+          </div>
+        )}
+        {demoAudio?.chunks?.[0] && (
+          <AudioPlayerCard
+            title={`Bulbul v4 Pro (${demoLang})`}
+            audioUrl={demoAudio.chunks[0].audio_url}
+            speaker={demoAudio.speaker}
+            requestId={demoAudio.chunks[0].request_id}
+            latencyMs={demoAudio.chunks[0].latency_ms}
+          />
+        )}
       </div>
 
       {/* Verified 11-Language Capability Matrix */}
