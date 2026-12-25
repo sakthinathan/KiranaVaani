@@ -39,6 +39,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err?.response?.status === 401 && !err?.config?.url?.includes('/api/auth/login')) {
+      setAuthToken('');
+      window.dispatchEvent(new Event('kv-auth-expired'));
+    }
+    return Promise.reject(err);
+  }
+);
+
 export async function ensureDemoAuth(accountId = 'kirana_1') {
   if (getAuthToken()) return getAuthToken();
   try {

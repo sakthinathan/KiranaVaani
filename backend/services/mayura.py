@@ -12,7 +12,10 @@ from backend.utils.logger import get_logger, log_api_call
 logger = get_logger(__name__)
 
 MAYURA_MODEL = "mayura:v1"
-SUPPORTED_LANGUAGES = {"ta-IN", "hi-IN", "en-IN"}
+SUPPORTED_LANGUAGES = {
+    "ta-IN", "hi-IN", "en-IN", "bn-IN", "gu-IN",
+    "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "te-IN",
+}
 
 # Protect SKU codes, order numbers, ticket numbers, and GSTIN/GST codes from transliteration
 _PROTECTED_TOKEN_RE = re.compile(

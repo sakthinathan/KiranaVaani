@@ -2,6 +2,9 @@ import hashlib
 import os
 import sqlite3
 from typing import List, Tuple
+from backend.config import get_settings
+
+FORBIDDEN_DEFAULT_ADMIN_PASSWORDS = {"Admin@Kirana2026", "admin", "password", "123456"}
 
 
 def _hash_password(password: str) -> str:
@@ -151,19 +154,42 @@ def seed_database(conn: sqlite3.Connection) -> None:
             ],
         )
 
+    settings = get_settings()
+    admin_pw = (os.getenv("ADMIN_PASSWORD") or os.getenv("ADMIN_DEMO_PASSWORD") or "").strip()
+
+    if settings.is_production:
+        if settings.auth_secret_key == "dev-only-kiranavaani-secret-change-in-prod" or len(settings.auth_secret_key) < 16:
+            raise RuntimeError("Production startup blocked: AUTH_SECRET_KEY must be explicitly configured (>=16 chars).")
+        if not admin_pw or admin_pw in FORBIDDEN_DEFAULT_ADMIN_PASSWORDS or len(admin_pw) < 12:
+            raise RuntimeError("Production startup blocked: strong ADMIN_PASSWORD (>=12 chars, non-default) must be set.")
+
     existing_users = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     if existing_users == 0:
+        users_to_seed = [
+            ("kirana_1", _hash_password("kirana123"), "kirana", 1, None),
+            ("kirana_2", _hash_password("kirana123"), "kirana", 2, None),
+            ("distributor_1", _hash_password("dist123"), "distributor", None, 1),
+            ("distributor_2", _hash_password("dist123"), "distributor", None, 2),
+            ("tester_1", _hash_password("tester123"), "tester", None, None),
+        ]
+        if admin_pw:
+            users_to_seed.append(("admin", _hash_password(admin_pw), "admin", 1, 1))
         cur.executemany(
             """
             INSERT INTO users (username, password_hash, role, store_id, distributor_id)
             VALUES (?, ?, ?, ?, ?)
             """,
-            [
-                ("kirana_1", _hash_password("kirana123"), "kirana", 1, None),
-                ("kirana_2", _hash_password("kirana123"), "kirana", 2, None),
-                ("distributor_1", _hash_password("dist123"), "distributor", None, 1),
-                ("distributor_2", _hash_password("dist123"), "distributor", None, 2),
-                ("tester_1", _hash_password("tester123"), "tester", None, None),
-                ("admin", _hash_password(os.getenv("ADMIN_DEMO_PASSWORD", "Admin@Kirana2026")), "admin", 1, 1),
-            ],
+            users_to_seed,
         )
+    elif settings.is_production and admin_pw:
+        # Ensure any pre-existing admin account cannot remain on the old fallback password
+        from backend.core.auth import verify_password
+        admin_row = cur.execute("SELECT id, password_hash FROM users WHERE username = 'admin'").fetchone()
+        if admin_row:
+            for bad_pw in FORBIDDEN_DEFAULT_ADMIN_PASSWORDS:
+                if verify_password(bad_pw, admin_row["password_hash"]):
+                    cur.execute(
+                        "UPDATE users SET password_hash = ? WHERE id = ?",
+                        (_hash_password(admin_pw), admin_row["id"]),
+                    )
+                    break

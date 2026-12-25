@@ -10,6 +10,7 @@ Last updated: 2026-12-25
 - **Day 4 — Bulbul v4 Pro Beta Lab & Sarvam Ecosystem Registry**: Completed
 - **Day 5 — Production Hardening, Live Verification, CI/CD & E2E**: Completed
 - **Day 6 — Secure Multi-Tenant Commerce, Persistent Storage & Language Matrix**: Completed
+- **Day 7 — Ship Readiness, Admin Secret Hardening, 10-Language Demo & Submission Kit**: Completed (awaiting manual Render/Vercel deploy & demo video upload)
 
 ## Sarvam AI 11-Product Status (`sarvamai==0.1.54a1`)
 
@@ -29,5 +30,5 @@ Last updated: 2026-12-25
 
 ## Test Summary
 
-- `backend/.venv/bin/python -m pytest -v`: **33 passed, 1 skipped** (1 skipped live 105B pytest when `SARVAM_API_KEY` not exported to shell; all 6 products independently live-verified)
+- `backend/.venv/bin/python -m pytest -v`: **36 passed, 1 skipped** (1 skipped live 105B pytest when `SARVAM_API_KEY` not exported to shell; all 6 products independently live-verified)
 - `cd frontend && npm run build`: **passed**

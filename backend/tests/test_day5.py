@@ -18,6 +18,7 @@ def temp_db_auth(tmp_path, monkeypatch):
     monkeypatch.setenv("SARVAM_API_KEY", "test-key-for-mocked-clients")
     monkeypatch.setenv("AUTH_ENFORCED", "true")
     monkeypatch.setenv("AUTH_SECRET_KEY", "test-secret-key-for-day5")
+    monkeypatch.setenv("ADMIN_PASSWORD", "TestAdmin@2026Strong")
     from backend.config import get_settings
     get_settings.cache_clear()
     init_db(str(db_file))
@@ -175,7 +176,7 @@ def test_full_end_to_end_kirana_to_distributor_workflow(temp_db_auth, monkeypatc
     with TestClient(app) as client:
         tok = client.post(
             "/api/auth/login",
-            json={"username": "admin", "password": "Admin@Kirana2026"},
+            json={"username": "admin", "password": "TestAdmin@2026Strong"},
         ).json()["access_token"]
         headers = {"Authorization": f"Bearer {tok}"}
 

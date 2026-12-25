@@ -21,6 +21,7 @@ def secure_app(tmp_path, monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "true")
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.setenv("AUTH_SECRET_KEY", "day6-test-secret-key-32-chars-min")
+    monkeypatch.setenv("ADMIN_PASSWORD", "Day6StrongAdmin#2026")
     from backend.config import get_settings
     get_settings.cache_clear()
     init_db(str(db_file))
@@ -45,7 +46,7 @@ def test_admin_demo_login_blocked_and_logout_revokes_token(secure_app):
         # Valid admin credential login succeeds
         login_res = client.post(
             "/api/auth/login",
-            json={"username": "admin", "password": "Admin@Kirana2026"},
+            json={"username": "admin", "password": "Day6StrongAdmin#2026"},
         )
         assert login_res.status_code == 200
         tok = login_res.json()["access_token"]
@@ -61,6 +62,8 @@ def test_demo_login_disabled_in_production(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file}")
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("DEMO_MODE", "false")
+    monkeypatch.setenv("AUTH_SECRET_KEY", "prod-secret-key-at-least-32-chars-long")
+    monkeypatch.setenv("ADMIN_PASSWORD", "ProdStrongAdmin#2026!")
     from backend.config import get_settings
     get_settings.cache_clear()
     init_db(str(db_file))
