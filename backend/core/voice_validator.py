@@ -2,7 +2,7 @@ from typing import Dict, List
 from backend.utils.error_handler import SarvamServiceError
 
 # Live-verified bulbul:v4-pro voices (tested 2026-12-25 against api.sarvam.ai/text-to-speech)
-# Note: nila_ta_customer and thenmozhi_ta_customer returned HTTP 400 on bulbul:v4-pro and are excluded.
+# Note: nila_ta_customer, thenmozhi_ta_customer, and ml-IN/od-IN voices returned HTTP 400 on bulbul:v4-pro and are excluded.
 VERIFIED_PRO_VOICES: List[Dict[str, str]] = [
     {"id": "ishita_hi_ads_informal", "label": "Ishita (Hindi Ads Informal)", "language": "hi-IN", "role": "Promotions & Festive"},
     {"id": "roopa_hi_recovery", "label": "Roopa (Hindi Recovery)", "language": "hi-IN", "role": "Payment Reminders"},
@@ -11,6 +11,12 @@ VERIFIED_PRO_VOICES: List[Dict[str, str]] = [
     {"id": "aravind_ta_ads", "label": "Aravind (Tamil Ads)", "language": "ta-IN", "role": "Tamil Promotions"},
     {"id": "ishita_enhi_customer_expressive", "label": "Ishita (En-Hi Expressive)", "language": "en-IN", "role": "Bilingual Kirana"},
     {"id": "shubh_en_ads", "label": "Shubh (English Ads)", "language": "en-IN", "role": "English Broadcast"},
+    {"id": "arnab_bn_conversation", "label": "Arnab (Bengali Conversation)", "language": "bn-IN", "role": "Bengali Orders"},
+    {"id": "bhavik_gu_conversation", "label": "Bhavik (Gujarati Conversation)", "language": "gu-IN", "role": "Gujarati Orders"},
+    {"id": "chaitra_kn_conversation", "label": "Chaitra (Kannada Conversation)", "language": "kn-IN", "role": "Kannada Orders"},
+    {"id": "ishita_mr_conversational", "label": "Ishita (Marathi Conversational)", "language": "mr-IN", "role": "Marathi Orders"},
+    {"id": "anand_pa_conversation", "label": "Anand (Punjabi Conversation)", "language": "pa-IN", "role": "Punjabi Orders"},
+    {"id": "kavitha_te_conversation", "label": "Kavitha (Telugu Conversation)", "language": "te-IN", "role": "Telugu Orders"},
 ]
 
 _VOICE_MAP: Dict[str, Dict[str, str]] = {v["id"]: v for v in VERIFIED_PRO_VOICES}

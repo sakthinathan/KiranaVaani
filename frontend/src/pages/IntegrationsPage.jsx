@@ -208,6 +208,7 @@ export default function IntegrationsPage() {
                 <th className="px-3 py-2 text-center">Mayura Translate</th>
                 <th className="px-3 py-2 text-center">Sarvam 105B</th>
                 <th className="px-3 py-2 text-center">Bulbul v4 Pro</th>
+                <th className="px-3 py-2 text-center">Verified E2E</th>
                 <th className="px-3 py-2 text-left">Verified Pro Voices</th>
               </tr>
             </thead>
@@ -219,6 +220,7 @@ export default function IntegrationsPage() {
                   <td className="px-3 py-2 text-center">{l.mayura_translate ? '✅' : '—'}</td>
                   <td className="px-3 py-2 text-center">{l.sarvam_105b ? '✅' : '—'}</td>
                   <td className="px-3 py-2 text-center">{l.bulbul_v4_pro ? '✅' : '—'}</td>
+                  <td className="px-3 py-2 text-center">{l.verified_e2e ? '✅' : '—'}</td>
                   <td className="px-3 py-2 font-mono text-[11px] text-slate-600">
                     {l.verified_pro_voices?.length ? l.verified_pro_voices.join(', ') : 'None verified yet'}
                   </td>
