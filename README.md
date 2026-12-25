@@ -101,13 +101,31 @@ cd frontend && npm run build
 
 ## Deployment (Vercel + Render)
 
-- **Backend (Render)**: Uses `render.yaml` (1 GB persistent disk at `/var/data/kiranavaani`). Set `SARVAM_API_KEY`, `CORS_ORIGINS` (your Vercel URL), `AUTH_ENFORCED=true`, `DEMO_MODE=false`, `APP_ENV=production`, `AUTH_SECRET_KEY` (>=16 chars), and `ADMIN_PASSWORD` (>=12 chars, non-default).
-- **Frontend (Vercel)**: Root directory `frontend/`, uses `frontend/vercel.json`, set `VITE_API_BASE_URL` to your Render backend URL.
-- **Public URLs & Demo Video**: *Pending manual Render/Vercel deployment & video upload — see [HACKATHON_SUBMISSION_KIT.md](file:///Users/sakthi/Documents/Sarvam/KiranaVaani/HACKATHON_SUBMISSION_KIT.md) for exact submission checklist, score tracker, video script, and social post drafts.*
+- **Live Application URL (Vercel)**: *Pending manual Vercel deployment (CLI not authenticated in build environment)*
+- **Backend API URL (Render)**: *Pending manual Render deployment (CLI not authenticated in build environment)*
+- **API Health URL**: `<RENDER_URL>/health`
+- **API Documentation URL**: `<RENDER_URL>/docs`
 
-## Password Rotation (Admin)
-To rotate the admin password in production, update `ADMIN_PASSWORD` in Render environment variables and restart the service, or hash a new PBKDF2-HMAC-SHA256 password in the `users` table. Default fallback passwords are automatically rejected and rotated on production startup.
+### Render Backend Setup
+1. Connect `https://github.com/sakthinathan/KiranaVaani` as a Blueprint in Render using [render.yaml](render.yaml) (provisions a 1 GB persistent disk at `/var/data/kiranavaani` for SQLite, audio, and uploaded documents).
+2. Set the secret environment variables in Render Dashboard:
+   - `SARVAM_API_KEY`: Your Sarvam AI API key
+   - `CORS_ORIGINS`: Your deployed Vercel URL (e.g. `https://kiranavaani-pro.vercel.app`)
+   - `ADMIN_PASSWORD`: Strong unique password (>=12 chars)
+   - `EVALUATOR_PASSWORD`: Strong password (>=12 chars) to provision least-privilege `evaluator_kirana` (Store #1)
+
+### Vercel Frontend Setup
+1. Import `https://github.com/sakthinathan/KiranaVaani` in Vercel with Root Directory `frontend`, Framework `Vite`, Build Command `npm run build`, Output Directory `dist` (uses [frontend/vercel.json](frontend/vercel.json)).
+2. Set `VITE_API_BASE_URL` to your Render backend URL.
+
+### Evaluator & Demo Access
+- **Production**: Demo switcher and predictable passwords are disabled (`DEMO_MODE=false`). Sign in at the login screen with `evaluator_kirana` (or `admin` / `evaluator_dist`) using the configured credentials.
+- **Local Development**: Set `DEMO_MODE=true` in `.env` to enable the non-admin demo tenant switcher.
+- **Submission Kit**: See [HACKATHON_SUBMISSION_KIT.md](HACKATHON_SUBMISSION_KIT.md) for the score tracker, demo video script, and social post drafts.
+
+## Password Rotation (Admin & Evaluator)
+To rotate passwords in production, update `ADMIN_PASSWORD` / `EVALUATOR_PASSWORD` in Render environment variables and restart the service (or update the PBKDF2-HMAC-SHA256 hash in `users`). Legacy fallback passwords are automatically rejected and rotated on startup.
 
 ## Known Limitations
 - Bulbul v4 Pro voices are live-verified for `hi-IN`, `ta-IN`, and `en-IN`; the remaining 8 Indian languages are live-verified for Mayura translation only.
-- Future Sarvam ecosystem products (Dictate, Voice Agents, Content Studio, Cowork, Token Factory) are documented in [SARVAM_PRODUCT_ROADMAP.md](file:///Users/sakthi/Documents/Sarvam/KiranaVaani/SARVAM_PRODUCT_ROADMAP.md) and not yet implemented.
+- Future Sarvam ecosystem products (Dictate, Voice Agents, Content Studio, Cowork, Token Factory) are documented in [SARVAM_PRODUCT_ROADMAP.md](SARVAM_PRODUCT_ROADMAP.md) and not yet implemented.
