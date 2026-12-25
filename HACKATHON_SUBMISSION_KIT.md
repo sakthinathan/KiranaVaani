@@ -1,5 +1,10 @@
 # KiranaVaani Pro — Hackathon Submission Kit
 
+## 0. Live Deployment Evidence (Verified 2026-12-25)
+- **Live Application URL (Vercel)**: https://kiranavaani-frontend.vercel.app (`HTTP/2 200`)
+- **Backend API URL (Render)**: https://kiranavaani-pro-api-jz20.onrender.com (`HTTP/2 200` on `/health` & `/docs`)
+- **CORS & Auth Verified**: Preflight `OPTIONS /api/auth/login` returns `200` for Vercel origin; `POST /api/auth/demo-login` returns `403`; unauthenticated `GET /api/orders` returns `401`.
+
 ## 1. Product Feedback Form Draft (Ready to Submit — Do Not Auto-Submit)
 
 *Based strictly on our real live integration findings with `sarvamai==0.1.54a1` during KiranaVaani Pro development:*

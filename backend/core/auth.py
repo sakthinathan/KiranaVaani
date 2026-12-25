@@ -18,6 +18,7 @@ class AuthUser(BaseModel):
     store_id: Optional[int] = None
     distributor_id: Optional[int] = None
     jti: Optional[str] = None
+    token_version: int = 1
 
 
 # Demo accounts never include admin!
@@ -50,6 +51,7 @@ def create_access_token(user: AuthUser, ttl_seconds: int = 86400) -> str:
         "store_id": user.store_id,
         "distributor_id": user.distributor_id,
         "jti": jti,
+        "tv": user.token_version,
         "exp": int(time.time()) + ttl_seconds,
     }
     raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
@@ -86,11 +88,21 @@ def decode_access_token(token: str) -> AuthUser:
         raise HTTPException(status_code=401, detail="Token expired")
 
     jti = data.get("jti")
-    if jti:
-        with db_session() as conn:
+    tv = data.get("tv", 1)
+    with db_session() as conn:
+        if jti:
             revoked = conn.execute("SELECT 1 FROM revoked_tokens WHERE jti = ?", (jti,)).fetchone()
             if revoked:
                 raise HTTPException(status_code=401, detail="Token has been revoked")
+        user_row = conn.execute(
+            "SELECT token_version, is_active FROM users WHERE username = ?",
+            (data["user_id"],),
+        ).fetchone()
+        if user_row:
+            if not user_row["is_active"]:
+                raise HTTPException(status_code=401, detail="Account is inactive")
+            if int(user_row["token_version"]) != int(tv):
+                raise HTTPException(status_code=401, detail="Session invalidated due to credential rotation")
 
     return AuthUser(
         user_id=data["user_id"],
@@ -98,6 +110,7 @@ def decode_access_token(token: str) -> AuthUser:
         store_id=data.get("store_id"),
         distributor_id=data.get("distributor_id"),
         jti=jti,
+        token_version=int(tv),
     )
 
 
