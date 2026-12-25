@@ -173,7 +173,10 @@ def test_full_end_to_end_kirana_to_distributor_workflow(temp_db_auth, monkeypatc
 
     app = create_app()
     with TestClient(app) as client:
-        tok = client.post("/api/auth/demo-login", json={"account_id": "admin"}).json()["access_token"]
+        tok = client.post(
+            "/api/auth/login",
+            json={"username": "admin", "password": "Admin@Kirana2026"},
+        ).json()["access_token"]
         headers = {"Authorization": f"Bearer {tok}"}
 
         # 1. Saaras transcribes voice order

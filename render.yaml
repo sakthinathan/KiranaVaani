@@ -4,11 +4,21 @@ services:
     runtime: python
     buildCommand: pip install -r backend/requirements.txt
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    disk:
+      name: kiranavaani-data
+      mountPath: /var/data/kiranavaani
+      sizeGB: 1
     envVars:
       - key: APP_ENV
         value: production
       - key: AUTH_ENFORCED
         value: "true"
+      - key: DEMO_MODE
+        value: "false"
+      - key: DATABASE_URL
+        value: sqlite:////var/data/kiranavaani/kiranavaani.db
+      - key: STORAGE_DIR
+        value: /var/data/kiranavaani
       - key: SARVAM_TIMEOUT_SECONDS
         value: "90"
       - key: SARVAM_API_KEY

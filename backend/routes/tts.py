@@ -4,6 +4,7 @@ from fastapi.responses import FileResponse
 
 from backend.core.auth import AuthUser, get_current_user
 from backend.core.rate_limiter import enforce_ai_rate_limit
+from backend.core.tenant import check_asset_access, register_asset
 from backend.core.tts_chunker import EMOTION_TAGS, SOUND_TAGS, MAX_BULBUL_PRO_CHARS, chunk_text_for_bulbul
 from backend.schemas.tts import MultiTakeRequest, MultiTakeResponse, TTSRequest, TTSResponse
 from backend.services.bulbul import (
@@ -48,7 +49,7 @@ def preview_chunks(req: TTSRequest):
 @router.post("/api/tts", response_model=TTSResponse, dependencies=[Depends(enforce_ai_rate_limit)])
 def create_tts(req: TTSRequest, user: AuthUser = Depends(get_current_user)):
     try:
-        return synthesize_bulbul_v4_pro(
+        res = synthesize_bulbul_v4_pro(
             text=req.text,
             language_code=req.language_code,
             speaker=req.speaker,
@@ -59,6 +60,9 @@ def create_tts(req: TTSRequest, user: AuthUser = Depends(get_current_user)):
             repeat_emotion_tags=req.repeat_emotion_tags,
             context_type=req.context_type,
         )
+        for ch in res.get("chunks", []):
+            register_asset(ch["filename"], "audio", user)
+        return res
     except SarvamServiceError as exc:
         raise_http_from_sarvam(exc)
 
@@ -66,7 +70,7 @@ def create_tts(req: TTSRequest, user: AuthUser = Depends(get_current_user)):
 @router.post("/api/tts/multi-take", response_model=MultiTakeResponse, dependencies=[Depends(enforce_ai_rate_limit)])
 def create_multi_take(req: MultiTakeRequest, user: AuthUser = Depends(get_current_user)):
     try:
-        return generate_multi_take(
+        res = generate_multi_take(
             text=req.text,
             language_code=req.language_code,
             speaker=req.speaker,
@@ -76,6 +80,10 @@ def create_multi_take(req: MultiTakeRequest, user: AuthUser = Depends(get_curren
             temperature=req.temperature,
             pace=req.pace,
         )
+        for t in res.get("takes", []):
+            for ch in t.get("chunks", []):
+                register_asset(ch["filename"], "audio", user)
+        return res
     except SarvamServiceError as exc:
         raise_http_from_sarvam(exc)
 
@@ -83,6 +91,7 @@ def create_multi_take(req: MultiTakeRequest, user: AuthUser = Depends(get_curren
 @router.get("/api/audio/files/{filename}")
 def serve_generated_audio(filename: str, user: AuthUser = Depends(get_current_user)):
     safe_name = Path(filename).name
+    check_asset_access(safe_name, user)
     file_path = GENERATED_AUDIO_DIR / safe_name
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="Audio file not found")

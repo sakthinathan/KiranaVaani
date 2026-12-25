@@ -3,11 +3,13 @@ import hashlib
 import hmac
 import json
 import time
+import uuid
 from typing import Optional
 from fastapi import Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from backend.config import get_settings
+from backend.database import db_session
 
 
 class AuthUser(BaseModel):
@@ -15,24 +17,39 @@ class AuthUser(BaseModel):
     role: str  # kirana | distributor | tester | admin
     store_id: Optional[int] = None
     distributor_id: Optional[int] = None
+    jti: Optional[str] = None
 
 
+# Demo accounts never include admin!
 DEMO_USERS = {
     "kirana_1": AuthUser(user_id="kirana_1", role="kirana", store_id=1),
+    "kirana_2": AuthUser(user_id="kirana_2", role="kirana", store_id=2),
     "distributor_1": AuthUser(user_id="distributor_1", role="distributor", distributor_id=1),
     "distributor_2": AuthUser(user_id="distributor_2", role="distributor", distributor_id=2),
     "tester_1": AuthUser(user_id="tester_1", role="tester"),
-    "admin": AuthUser(user_id="admin", role="admin", store_id=1, distributor_id=1),
 }
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        algo, salt, expected_hex = stored_hash.split("$", 2)
+        if algo != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+        return hmac.compare_digest(dk, expected_hex)
+    except Exception:
+        return False
 
 
 def create_access_token(user: AuthUser, ttl_seconds: int = 86400) -> str:
     settings = get_settings()
+    jti = uuid.uuid4().hex
     payload = {
         "user_id": user.user_id,
         "role": user.role,
         "store_id": user.store_id,
         "distributor_id": user.distributor_id,
+        "jti": jti,
         "exp": int(time.time()) + ttl_seconds,
     }
     raw = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
@@ -68,12 +85,27 @@ def decode_access_token(token: str) -> AuthUser:
     if data.get("exp", 0) < int(time.time()):
         raise HTTPException(status_code=401, detail="Token expired")
 
+    jti = data.get("jti")
+    if jti:
+        with db_session() as conn:
+            revoked = conn.execute("SELECT 1 FROM revoked_tokens WHERE jti = ?", (jti,)).fetchone()
+            if revoked:
+                raise HTTPException(status_code=401, detail="Token has been revoked")
+
     return AuthUser(
         user_id=data["user_id"],
         role=data["role"],
         store_id=data.get("store_id"),
         distributor_id=data.get("distributor_id"),
+        jti=jti,
     )
+
+
+def revoke_token(jti: str) -> None:
+    if not jti:
+        return
+    with db_session() as conn:
+        conn.execute("INSERT OR IGNORE INTO revoked_tokens (jti) VALUES (?)", (jti,))
 
 
 def get_current_user(
@@ -91,11 +123,11 @@ def get_current_user(
         return decode_access_token(raw_token)
 
     settings = get_settings()
-    if settings.auth_enforced:
+    if settings.auth_enforced or settings.is_production:
         raise HTTPException(status_code=401, detail="Authentication required")
 
-    # Development / demo fallback when AUTH_ENFORCED=false
-    return DEMO_USERS["admin"]
+    # Development fallback only when AUTH_ENFORCED=false and APP_ENV!=production
+    return AuthUser(user_id="dev_admin", role="admin", store_id=1, distributor_id=1)
 
 
 def require_roles(*allowed_roles: str):

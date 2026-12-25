@@ -1,6 +1,8 @@
+from pathlib import Path
 from fastapi import APIRouter, Depends, Response
 from backend.core.auth import AuthUser, get_current_user
 from backend.core.rate_limiter import enforce_ai_rate_limit
+from backend.core.tenant import register_asset
 from backend.database import db_session
 from backend.schemas.lab import (
     ChunkingTestRequest,
@@ -28,7 +30,7 @@ router = APIRouter(prefix="/api/lab", tags=["Bulbul v4 Pro Beta Lab"])
 @router.post("/sessions", dependencies=[Depends(enforce_ai_rate_limit)])
 def create_session(req: LabSessionCreateRequest, user: AuthUser = Depends(get_current_user)):
     try:
-        return create_lab_session(
+        session = create_lab_session(
             conn=None,
             test_name=req.test_name,
             test_category=req.test_category,
@@ -42,6 +44,10 @@ def create_session(req: LabSessionCreateRequest, user: AuthUser = Depends(get_cu
             pace=req.pace,
             owner_id=user.user_id,
         )
+        for t in session.get("takes", []):
+            for url in t.get("audio_urls", []):
+                register_asset(Path(url).name, "audio", user)
+        return session
     except SarvamServiceError as exc:
         raise_http_from_sarvam(exc)
 

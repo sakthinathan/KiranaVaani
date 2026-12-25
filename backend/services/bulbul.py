@@ -19,8 +19,13 @@ from backend.utils.logger import get_logger, log_api_call
 logger = get_logger(__name__)
 
 BULBUL_PRO_MODEL = "bulbul:v4-pro"
-GENERATED_AUDIO_DIR = Path(__file__).resolve().parent.parent / "samples" / "generated"
-GENERATED_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+def _get_generated_audio_dir() -> Path:
+    d = get_settings().resolved_storage_dir / "generated"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+GENERATED_AUDIO_DIR = _get_generated_audio_dir()
 
 # Re-export live-verified Pro-compatible voices
 PRO_VOICES: List[Dict[str, str]] = VERIFIED_PRO_VOICES

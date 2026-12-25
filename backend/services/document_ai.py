@@ -6,13 +6,14 @@ from typing import Any, Dict, List, Optional
 
 from sarvamai.core.api_error import ApiError
 
+from backend.config import get_settings
 from backend.services.sarvam_client import get_sarvam_client
 from backend.utils.error_handler import SarvamServiceError, map_sarvam_http_error
 from backend.utils.logger import get_logger, log_api_call
 
 logger = get_logger(__name__)
 
-UPLOADED_DOCS_DIR = Path(__file__).resolve().parent.parent / "samples" / "uploads"
+UPLOADED_DOCS_DIR = get_settings().resolved_storage_dir / "uploads"
 UPLOADED_DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_DOC_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
