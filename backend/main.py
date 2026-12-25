@@ -6,10 +6,14 @@ from backend.config import get_settings
 from backend.database import db_session, init_db
 from backend.models.seed import seed_database
 from backend.routes.audio import router as audio_router
+from backend.routes.broadcasts import router as broadcasts_router
 from backend.routes.catalog import router as catalog_router
 from backend.routes.documents import router as documents_router
 from backend.routes.orders import router as orders_router
+from backend.routes.prism import router as prism_router
+from backend.routes.translation import router as translation_router
 from backend.routes.tts import router as tts_router
+from backend.routes.warehouse import router as warehouse_router
 from backend.utils.error_handler import SarvamServiceError, sarvam_error_response
 
 
@@ -63,6 +67,10 @@ def create_app() -> FastAPI:
     app.include_router(documents_router)
     app.include_router(audio_router)
     app.include_router(orders_router)
+    app.include_router(prism_router)
+    app.include_router(translation_router)
+    app.include_router(warehouse_router)
+    app.include_router(broadcasts_router)
     return app
 
 

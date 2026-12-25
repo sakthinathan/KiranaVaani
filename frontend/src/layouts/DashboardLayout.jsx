@@ -5,6 +5,7 @@ import {
   Megaphone,
   FlaskConical,
   Store,
+  Truck,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -86,6 +87,28 @@ export default function DashboardLayout() {
               </div>
             </NavLink>
           ))}
+
+          <div className="pt-4 mt-4 border-t border-slate-800">
+            <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Workspace Switch
+            </div>
+            <NavLink
+              to="/distributor"
+              className={({ isActive }) =>
+                `flex items-start gap-3 rounded-xl px-3.5 py-3 transition ${
+                  isActive
+                    ? 'bg-teal-600/20 text-white border border-teal-500/40'
+                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent'
+                }`
+              }
+            >
+              <Truck className="h-5 w-5 mt-0.5 text-indigo-400 shrink-0" />
+              <div>
+                <div className="text-sm font-semibold">Distributor Workspace</div>
+                <div className="text-xs text-slate-400">Inbox, Prism & Tickets</div>
+              </div>
+            </NavLink>
+          </div>
         </nav>
 
         {/* Real Backend & Key Status */}

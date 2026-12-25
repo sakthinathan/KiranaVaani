@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Megaphone, Sparkles, Loader2, AlertCircle } from 'lucide-react';
-import { fetchProVoices, fetchStores, generateTTS } from '../services/api';
+import { Megaphone, Sparkles, Loader2, AlertCircle, History } from 'lucide-react';
+import {
+  createBroadcastCampaign,
+  fetchBroadcastCampaigns,
+  fetchProVoices,
+  fetchStores,
+} from '../services/api';
 import AudioPlayerCard from '../components/AudioPlayerCard';
 
 const SCENARIOS = [
   {
     id: 'festive',
     label: 'Festive Scheme Promotion',
+    defaultTitle: 'Diwali Surf Excel & Parle-G Offer',
     defaultLang: 'hi-IN',
     defaultVoice: 'ishita_hi_ads_informal',
     defaultScript:
@@ -15,6 +21,7 @@ const SCENARIOS = [
   {
     id: 'stockout',
     label: 'Stockout Apology',
+    defaultTitle: 'Aashirvaad Atta Stockout Update',
     defaultLang: 'ta-IN',
     defaultVoice: 'gokul_ta_narration',
     defaultScript:
@@ -23,6 +30,7 @@ const SCENARIOS = [
   {
     id: 'khata',
     label: 'Khata Payment Reminder',
+    defaultTitle: 'Polite Khata Balance Reminder',
     defaultLang: 'hi-IN',
     defaultVoice: 'roopa_hi_recovery',
     defaultScript:
@@ -32,6 +40,7 @@ const SCENARIOS = [
 
 export default function BroadcastStudioPage() {
   const [scenario, setScenario] = useState(SCENARIOS[0].id);
+  const [title, setTitle] = useState(SCENARIOS[0].defaultTitle);
   const [stores, setStores] = useState([]);
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [voices, setVoices] = useState([]);
@@ -41,6 +50,11 @@ export default function BroadcastStudioPage() {
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
+  const [campaigns, setCampaigns] = useState([]);
+
+  const loadCampaigns = () => {
+    fetchBroadcastCampaigns().then(setCampaigns).catch(() => {});
+  };
 
   useEffect(() => {
     fetchStores().then((s) => {
@@ -48,36 +62,71 @@ export default function BroadcastStudioPage() {
       if (s.length) setSelectedStoreId(String(s[0].id));
     }).catch(() => {});
     fetchProVoices().then((v) => setVoices(v.voices || [])).catch(() => {});
+    loadCampaigns();
   }, []);
 
   const handleScenarioChange = (id) => {
     setScenario(id);
     const found = SCENARIOS.find((s) => s.id === id);
     if (found) {
+      setTitle(found.defaultTitle);
       setLanguageCode(found.defaultLang);
       setSpeaker(found.defaultVoice);
       setScript(found.defaultScript);
     }
   };
 
-  const handleGenerate = async () => {
+  const compatibleVoices = voices.filter(
+    (v) => v.language === languageCode || (v.id.startsWith('ishita_enhi') && ['hi-IN', 'en-IN'].includes(languageCode))
+  );
+
+  const handleLanguageChange = (newLang) => {
+    setLanguageCode(newLang);
+    const firstMatch = voices.find((v) => v.language === newLang);
+    if (firstMatch) setSpeaker(firstMatch.id);
+  };
+
+  const handleGenerateAndSave = async () => {
     setStatus('generating');
     setError(null);
     setResult(null);
     try {
-      const data = await generateTTS({
-        text: script,
+      const data = await createBroadcastCampaign({
+        title: title.trim() || `${scenario} campaign`,
+        scenario,
+        store_id: selectedStoreId ? Number(selectedStoreId) : null,
         language_code: languageCode,
         speaker,
+        script_text: script,
         output_format: 'wav',
-        context_type: `broadcast_${scenario}`,
       });
       setResult(data);
       setStatus('completed');
+      loadCampaigns();
     } catch (err) {
-      setError(err?.response?.data?.detail?.message || err?.response?.data?.message || err.message);
+      setError(err?.response?.data?.detail?.message || err?.response?.data?.detail || err.message);
       setStatus('failed');
     }
+  };
+
+  const handleOpenSavedCampaign = (c) => {
+    // Load saved campaign audio without regenerating
+    setTitle(c.title || c.scenario);
+    setScenario(c.scenario);
+    setLanguageCode(c.language_code);
+    setSpeaker(c.speaker);
+    setScript(c.script_text);
+    setResult({
+      speaker: c.speaker,
+      chunks: (c.audio_urls || []).map((url, idx) => ({
+        chunk_index: idx,
+        audio_url: url,
+        request_id: (c.request_ids || [])[idx] || '',
+        warnings: c.warnings || [],
+        latency_ms: c.total_latency_ms,
+      })),
+    });
+    setStatus('loaded_saved');
   };
 
   return (
@@ -85,13 +134,22 @@ export default function BroadcastStudioPage() {
       <div>
         <h2 className="text-2xl font-bold text-slate-900">Distributor Broadcast Studio</h2>
         <p className="text-sm text-slate-600">
-          Create expressive Bulbul v4 Pro audio campaigns in native Indic scripts for kirana partners.
+          Create and persist expressive Bulbul v4 Pro audio campaigns in native Indic scripts.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Campaign Title</label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Scenario</label>
               <select
@@ -104,6 +162,9 @@ export default function BroadcastStudioPage() {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Target Store</label>
               <select
@@ -120,7 +181,7 @@ export default function BroadcastStudioPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Language</label>
               <select
                 value={languageCode}
-                onChange={(e) => setLanguageCode(e.target.value)}
+                onChange={(e) => handleLanguageChange(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               >
                 <option value="hi-IN">Hindi (hi-IN)</option>
@@ -128,21 +189,20 @@ export default function BroadcastStudioPage() {
                 <option value="en-IN">English (en-IN)</option>
               </select>
             </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Bulbul v4 Pro Voice</label>
-            <select
-              value={speaker}
-              onChange={(e) => setSpeaker(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            >
-              {voices.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.label} — {v.role}
-                </option>
-              ))}
-            </select>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Compatible Pro Voice</label>
+              <select
+                value={speaker}
+                onChange={(e) => setSpeaker(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                {(compatibleVoices.length ? compatibleVoices : voices).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label} — {v.role}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>
@@ -151,7 +211,7 @@ export default function BroadcastStudioPage() {
               <span className="text-xs text-slate-500">{script.length} chars (auto-chunked at 500)</span>
             </div>
             <textarea
-              rows={5}
+              rows={4}
               value={script}
               onChange={(e) => setScript(e.target.value)}
               className="w-full rounded-lg border border-slate-300 p-3 text-sm font-sans focus:border-teal-500 focus:outline-none"
@@ -160,7 +220,7 @@ export default function BroadcastStudioPage() {
 
           <button
             type="button"
-            onClick={handleGenerate}
+            onClick={handleGenerateAndSave}
             disabled={status === 'generating' || !script.trim()}
             className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 transition"
           >
@@ -169,7 +229,7 @@ export default function BroadcastStudioPage() {
             ) : (
               <Megaphone className="h-4 w-4" />
             )}
-            {status === 'generating' ? 'Generating Audio...' : 'Generate Broadcast Audio'}
+            {status === 'generating' ? 'Generating & Saving...' : 'Generate & Save Campaign'}
           </button>
 
           {error && (
@@ -184,10 +244,10 @@ export default function BroadcastStudioPage() {
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mb-2">
               <Sparkles className="h-4 w-4 text-indigo-600" />
-              Output Status: <span className="capitalize text-teal-700">{status}</span>
+              Status: <span className="capitalize text-teal-700">{status}</span>
             </div>
             <p className="text-xs text-slate-500">
-              Uses <code className="bg-slate-100 px-1 rounded">bulbul:v4-pro</code> strictly with sentence-aware 500-char chunking.
+              Uses <code className="bg-slate-100 px-1 rounded">bulbul:v4-pro</code> and persists audio references in SQLite.
             </p>
           </div>
 
@@ -204,6 +264,37 @@ export default function BroadcastStudioPage() {
             />
           ))}
         </div>
+      </div>
+
+      {/* Saved Campaigns History */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2 mb-3">
+          <History className="h-4 w-4 text-indigo-600" />
+          <h3 className="text-sm font-semibold text-slate-900">Saved Broadcast Campaigns ({campaigns.length})</h3>
+        </div>
+        {campaigns.length === 0 ? (
+          <div className="text-xs text-slate-500">No saved campaigns yet.</div>
+        ) : (
+          <div className="divide-y divide-slate-100 text-xs">
+            {campaigns.map((c) => (
+              <div key={c.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-semibold text-slate-900">{c.title || c.scenario}</div>
+                  <div className="text-slate-500">
+                    {c.scenario} · {c.language_code} · {c.speaker} · {c.chunk_count} chunk(s)
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleOpenSavedCampaign(c)}
+                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 font-semibold text-indigo-700 hover:bg-indigo-100"
+                >
+                  Load Saved Audio
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

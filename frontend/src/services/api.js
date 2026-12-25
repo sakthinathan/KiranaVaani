@@ -79,3 +79,51 @@ export async function fetchOrders() {
   const { data } = await api.get('/api/orders');
   return data.orders;
 }
+
+export async function assessOrderWithPrism(payload) {
+  const { data } = await api.post('/api/prism/assess', payload);
+  return data;
+}
+
+export async function translateText(payload) {
+  const { data } = await api.post('/api/translate', payload);
+  return data;
+}
+
+export async function createWarehouseTicket(payload) {
+  const { data } = await api.post('/api/warehouse/tickets', payload);
+  return data;
+}
+
+export async function fetchWarehouseTickets(params = {}) {
+  const { data } = await api.get('/api/warehouse/tickets', { params });
+  return data.tickets;
+}
+
+export async function fetchWarehouseTicketDetail(ticketId) {
+  const { data } = await api.get(`/api/warehouse/tickets/${ticketId}`);
+  return data;
+}
+
+export async function updateWarehouseTicketStatus(ticketId, status, distributorId = 1) {
+  const { data } = await api.put(`/api/warehouse/tickets/${ticketId}/status`, {
+    status,
+    distributor_id: distributorId,
+  });
+  return data;
+}
+
+export async function postDistributorResponse(ticketId, payload) {
+  const { data } = await api.post(`/api/warehouse/tickets/${ticketId}/response`, payload);
+  return data;
+}
+
+export async function createBroadcastCampaign(payload) {
+  const { data } = await api.post('/api/broadcasts', payload);
+  return data;
+}
+
+export async function fetchBroadcastCampaigns() {
+  const { data } = await api.get('/api/broadcasts');
+  return data.broadcasts;
+}

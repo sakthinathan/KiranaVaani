@@ -200,6 +200,58 @@ CREATE TABLE IF NOT EXISTS api_logs (
     metadata TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS warehouse_tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_number TEXT UNIQUE NOT NULL,
+    order_id INTEGER NOT NULL,
+    store_id INTEGER NOT NULL,
+    distributor_id INTEGER NOT NULL,
+    store_language TEXT NOT NULL,
+    target_language TEXT NOT NULL DEFAULT 'hi-IN',
+    total_order_value REAL NOT NULL DEFAULT 0.0,
+    original_notes TEXT,
+    translated_notes TEXT,
+    credit_status TEXT NOT NULL DEFAULT 'pending',
+    urgency_level TEXT NOT NULL DEFAULT 'normal',
+    status TEXT NOT NULL DEFAULT 'CREATED',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (store_id) REFERENCES stores(id),
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id)
+);
+
+CREATE TABLE IF NOT EXISTS warehouse_ticket_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id INTEGER NOT NULL,
+    sku_code TEXT,
+    product_name TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    unit TEXT NOT NULL,
+    normalized_units INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (ticket_id) REFERENCES warehouse_tickets(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS distributor_responses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id INTEGER NOT NULL,
+    distributor_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    response_text TEXT NOT NULL,
+    translated_response_text TEXT,
+    target_language TEXT,
+    audio_url TEXT,
+    tts_request_id TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (ticket_id) REFERENCES warehouse_tickets(id) ON DELETE CASCADE,
+    FOREIGN KEY (distributor_id) REFERENCES distributors(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_warehouse_tickets_order ON warehouse_tickets(order_id);
+CREATE INDEX IF NOT EXISTS idx_warehouse_tickets_status ON warehouse_tickets(status);
+CREATE INDEX IF NOT EXISTS idx_prism_order ON prism_assessments(order_id);
+CREATE INDEX IF NOT EXISTS idx_translations_order ON translations(order_id);
 """
 
 
@@ -231,3 +283,8 @@ def init_db(db_path: str | None = None) -> None:
         if "idempotency_key" not in cols:
             conn.execute("ALTER TABLE orders ADD COLUMN idempotency_key TEXT")
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency ON orders(idempotency_key)")
+        b_cols = {r[1] for r in conn.execute("PRAGMA table_info(broadcasts)").fetchall()}
+        if "title" not in b_cols:
+            conn.execute("ALTER TABLE broadcasts ADD COLUMN title TEXT")
+        if "translated_script" not in b_cols:
+            conn.execute("ALTER TABLE broadcasts ADD COLUMN translated_script TEXT")
