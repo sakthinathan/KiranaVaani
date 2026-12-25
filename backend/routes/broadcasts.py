@@ -2,9 +2,10 @@ import json
 from typing import Any, Dict
 from fastapi import APIRouter, HTTPException
 
+from backend.core.voice_validator import validate_pro_voice_language
 from backend.database import db_session
 from backend.schemas.broadcasts import BroadcastCreateRequest
-from backend.services.bulbul import PRO_VOICES, synthesize_bulbul_v4_pro
+from backend.services.bulbul import synthesize_bulbul_v4_pro
 from backend.services.mayura import translate_with_mayura
 from backend.utils.error_handler import SarvamServiceError, raise_http_from_sarvam
 
@@ -23,15 +24,10 @@ def _parse_broadcast_row(row) -> Dict[str, Any]:
 
 @router.post("")
 def create_broadcast(req: BroadcastCreateRequest):
-    # Verify speaker compatibility with target language if in curated list
-    voice_meta = next((v for v in PRO_VOICES if v["id"] == req.speaker), None)
-    if voice_meta and voice_meta["language"] != req.language_code:
-        # Allow en-IN/en-Hi expressive for hi-IN/en-IN, otherwise warn/block mismatch
-        if not (req.speaker.startswith("ishita_enhi") and req.language_code in ("hi-IN", "en-IN")):
-            raise HTTPException(
-                status_code=422,
-                detail=f"Speaker '{req.speaker}' ({voice_meta['language']}) is not compatible with target language '{req.language_code}'.",
-            )
+    try:
+        validate_pro_voice_language(req.speaker, req.language_code)
+    except SarvamServiceError as exc:
+        raise_http_from_sarvam(exc)
 
     try:
         with db_session() as conn:

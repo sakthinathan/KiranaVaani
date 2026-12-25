@@ -252,6 +252,61 @@ CREATE INDEX IF NOT EXISTS idx_warehouse_tickets_order ON warehouse_tickets(orde
 CREATE INDEX IF NOT EXISTS idx_warehouse_tickets_status ON warehouse_tickets(status);
 CREATE INDEX IF NOT EXISTS idx_prism_order ON prism_assessments(order_id);
 CREATE INDEX IF NOT EXISTS idx_translations_order ON translations(order_id);
+
+CREATE TABLE IF NOT EXISTS lab_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_code TEXT UNIQUE NOT NULL,
+    test_name TEXT NOT NULL,
+    test_category TEXT NOT NULL DEFAULT 'general',
+    model TEXT NOT NULL DEFAULT 'bulbul:v4-pro',
+    language_code TEXT NOT NULL,
+    speaker TEXT NOT NULL,
+    script_text TEXT NOT NULL,
+    emotion_tags TEXT NOT NULL DEFAULT '[]',
+    sound_tags TEXT NOT NULL DEFAULT '[]',
+    dict_id TEXT,
+    takes_count INTEGER NOT NULL DEFAULT 2,
+    chunk_count INTEGER NOT NULL DEFAULT 1,
+    preferred_take INTEGER,
+    status TEXT NOT NULL DEFAULT 'completed',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS lab_takes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    take_number INTEGER NOT NULL,
+    request_ids TEXT NOT NULL DEFAULT '[]',
+    audio_urls TEXT NOT NULL DEFAULT '[]',
+    warnings TEXT NOT NULL DEFAULT '[]',
+    http_status INTEGER NOT NULL DEFAULT 200,
+    total_latency_ms REAL NOT NULL DEFAULT 0.0,
+    chunk_latencies TEXT NOT NULL DEFAULT '[]',
+    chunk_count INTEGER NOT NULL DEFAULT 1,
+    error_message TEXT,
+    status TEXT NOT NULL DEFAULT 'completed',
+    pronunciation_score INTEGER,
+    naturalness_score INTEGER,
+    emotion_score INTEGER,
+    brand_score INTEGER,
+    overall_score INTEGER,
+    comment TEXT,
+    listened INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (session_id) REFERENCES lab_sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS lab_feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    expected_behavior TEXT NOT NULL,
+    observed_behavior TEXT NOT NULL,
+    repro_steps TEXT,
+    suggested_improvement TEXT,
+    severity TEXT NOT NULL DEFAULT 'medium',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (session_id) REFERENCES lab_sessions(id) ON DELETE CASCADE
+);
 """
 
 

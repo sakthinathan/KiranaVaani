@@ -127,3 +127,48 @@ export async function fetchBroadcastCampaigns() {
   const { data } = await api.get('/api/broadcasts');
   return data.broadcasts;
 }
+
+export async function createLabSession(payload) {
+  const { data } = await api.post('/api/lab/sessions', payload);
+  return data;
+}
+
+export async function fetchLabSessions() {
+  const { data } = await api.get('/api/lab/sessions');
+  return data.sessions;
+}
+
+export async function fetchLabSessionDetail(sessionId) {
+  const { data } = await api.get(`/api/lab/sessions/${sessionId}`);
+  return data;
+}
+
+export async function rateLabTake(sessionId, payload) {
+  const { data } = await api.post(`/api/lab/sessions/${sessionId}/rate`, payload);
+  return data;
+}
+
+export async function commentLabSession(sessionId, payload) {
+  const { data } = await api.post(`/api/lab/sessions/${sessionId}/comments`, payload);
+  return data;
+}
+
+export async function deleteLabSession(sessionId) {
+  const { data } = await api.delete(`/api/lab/sessions/${sessionId}`);
+  return data;
+}
+
+export async function fetchPronunciationCases(payload = {}) {
+  const { data } = await api.post('/api/lab/pronunciation-tests', payload);
+  return data;
+}
+
+export async function runChunkingStressTests(customText = null) {
+  const { data } = await api.post('/api/lab/chunking-tests', { custom_text: customText });
+  return data;
+}
+
+export async function fetchSarvamIntegrations() {
+  const { data } = await api.get('/api/integrations');
+  return data.products;
+}
