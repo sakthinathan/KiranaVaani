@@ -12,8 +12,9 @@ env/
 *.sqlite
 *.sqlite3
 
-# Audio / generated media
+# Audio / generated media / uploads
 backend/samples/generated/
+backend/samples/uploads/
 *.wav
 *.mp3
 
